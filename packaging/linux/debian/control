@@ -1,0 +1,31 @@
+Source: cine-encoder
+Section: video
+Priority: optional
+Maintainer: Oleg Kozhukharenko <depositmail@rambler.ru>
+Build-Depends: debhelper (>= 12),
+               g++,
+               cmake (>= 3.16),
+               libgtk-3-dev (>= 3.22),
+               libgstreamer1.0-dev (>= 1.10),
+               libgstreamer-plugins-base1.0-dev (>= 1.10),
+               pkg-config,
+               libavcodec-dev (>= 7:5.1),
+               libavformat-dev (>= 7:5.1),
+               libavutil-dev (>= 7:5.1),
+               libavfilter-dev (>= 7:5.1),
+               libswscale-dev (>= 7:5.1),
+               libswresample-dev (>= 7:5.1)
+Standards-Version: 4.5.0
+Homepage: https://github.com/CineEncoder/cine-encoder
+
+Package: cine-encoder
+Architecture: any
+Depends:	${misc:Depends},
+            ${shlibs:Depends},
+            gstreamer1.0-plugins-base,
+            gstreamer1.0-plugins-good,
+            gstreamer1.0-libav
+Recommends: gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly
+Description: desktop video and audio encoder
+ Cine Encoder converts video and audio with FFmpeg. Its GTK interface supports
+ batch encoding, customizable presets, and hardware acceleration.

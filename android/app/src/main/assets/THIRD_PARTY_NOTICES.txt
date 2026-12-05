@@ -1,0 +1,25 @@
+Cine Encoder for Android uses the following open-source components:
+
+AndroidX / Jetpack (including Compose, Activity, Lifecycle, Core and Media3)
+Copyright The Android Open Source Project / Google LLC and contributors.
+Apache License, Version 2.0
+https://android.googlesource.com/platform/frameworks/support/
+https://github.com/androidx/media
+
+Kotlin and kotlinx.coroutines
+Copyright JetBrains s.r.o. and contributors.
+Apache License, Version 2.0
+https://github.com/JetBrains/kotlin
+https://github.com/Kotlin/kotlinx.coroutines
+
+The Apache License, Version 2.0 is included in LICENSE-APACHE-2.0.txt.
+Application code is licensed under GNU GPL v3 or later; see LICENSE.txt.
+
+FFmpeg 8.1.2 (GPL-enabled distribution)
+Copyright the FFmpeg developers and contributors.
+JavaCPP Presets distribution 1.5.14 by Samuel Audet and contributors.
+https://ffmpeg.org/
+https://github.com/bytedeco/javacpp-presets/tree/1.5.14/ffmpeg
+See FFMPEG-BUILD.txt for the pinned native artifacts, source and build recipes.
+GPLv3 is included in LICENSE.txt. Codec/library copyright and license notices
+are retained in the FFmpeg distribution's source and recipe references.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CineEncoder" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#0C1116</item>
+        <item name="android:colorAccent">#81E6C4</item>
+        <item name="android:statusBarColor">#0C1116</item>
+        <item name="android:navigationBarColor">#0C1116</item>
+    </style>
+    <color name="launcher_background">#0C1116</color>
+</resources>

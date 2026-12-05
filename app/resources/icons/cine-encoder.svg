@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- Generated from Android ic_cine.xml by tools/generate-app-icons.ps1. -->
+  <rect width="32" height="32" rx="7" fill="#0C1116" />
+  <g transform="translate(2.5 0)">
+    <path fill="#81E6C4" d="M9,4 L25,4 L21,10 L9,10 L6,16 L9,22 L21,22 L25,28 L9,28 L2,16 Z" />
+    <path fill="#FFFFFF" d="M15,11 L23,16 L15,21 Z" />
+  </g>
+</svg>

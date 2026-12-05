@@ -1,0 +1,70 @@
+name: Windows WinUI 3
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # The hosted image has VS 2022 plus the VS 2019 v142 compiler. This checks
+    # v142 compatibility; opening/building in the VS 2019 IDE is a local check.
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      VCPKG_DEFAULT_TRIPLET: x64-windows-v142
+      VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-v142
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/builddir/vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out pinned FFmpeg build recipes
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/vcpkg
+          ref: 8f363bdc11359ede4bc51e5eb32a2617538049c8
+          path: builddir/vcpkg
+      - name: Cache native dependencies
+        uses: actions/cache@v4
+        with:
+          path: builddir/vcpkg-cache
+          key: winui-vcpkg-x64-v142-8f363bdc11359ede4bc51e5eb32a2617538049c8-x264-x265-vpx-highbitdepth-svt-av1-dav1d-nvenc12
+      - name: Build shared FFmpeg with software encoders and NVENC
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force builddir/vcpkg-cache | Out-Null
+          & ./builddir/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
+          & ./builddir/vcpkg/vcpkg.exe install 'ffmpeg[x264,x265,vpx,svt-av1,dav1d,nvcodec]:x64-windows-v142' 'libvpx[highbitdepth]:x64-windows-v142' --overlay-ports=cmake/ports --overlay-triplets=cmake/triplets --disable-metrics
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg build failed' }
+      - name: Build WinUI and run native tests
+        shell: pwsh
+        env:
+          CINE_TEST_VP9_HIGHBITDEPTH: '1'
+          CINE_TEST_SVT_AV1: '1'
+          CINE_TEST_AV1_PREVIEW: '1'
+          CINE_TEST_NVENC_ENCODERS: '1'
+        run: ./tools/build-winui.ps1 -FFmpegRoot ./builddir/vcpkg/installed/x64-windows-v142 -Generator 'Visual Studio 17 2022' -Toolset v142
+      - name: Stage distributable application
+        shell: pwsh
+        run: |
+          cmake --install builddir/winui-vs2022-v142-x64 --config Release --prefix builddir/windows-package
+          if ($LASTEXITCODE -ne 0) { throw 'Application staging failed' }
+          Copy-Item LICENSE builddir/windows-package/LICENSE.txt
+      - name: Upload unpackaged application
+        uses: actions/upload-artifact@v4
+        with:
+          name: CineEncoder-WinUI-v142-x64
+          path: builddir/windows-package/
+          if-no-files-found: error
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-build-diagnostics
+          path: |
+            builddir/winui-vs2022-v142-x64/Testing/Temporary/
+            builddir/vcpkg/buildtrees/**/*.log
+          if-no-files-found: ignore

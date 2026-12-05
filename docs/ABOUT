@@ -1,0 +1,9 @@
+Cine Encoder 5.0.0
+
+Cine Encoder converts video and audio with the FFmpeg libraries. It supports
+batch encoding, customizable presets and hardware acceleration. The desktop
+application uses GTK on Linux, WinUI on Windows and AppKit on macOS.
+
+Copyright (C) 2020-2026 Oleg Kozhukharenko
+License: GNU GPL version 3 or later
+Project: https://github.com/CineEncoder/cine-encoder

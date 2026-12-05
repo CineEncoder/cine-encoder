@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Cine Encoder
+Comment=Video encoder
+Icon=cine-encoder
+Exec=cine_encoder %F
+MimeType=video/mp4;video/x-m4v;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;video/mpeg;video/mp2t;application/mxf;video/x-ms-wmv;video/x-flv;audio/mpeg;audio/mp4;audio/aac;audio/x-wav;audio/flac;audio/ogg;audio/opus;audio/x-aiff;audio/x-matroska;audio/x-ms-wma;
+Terminal=false
+Categories=AudioVideo;AudioVideoEditing;
+Keywords=media info;metadata;tag;video;audio;subtitles;chapters;codec;mkv;mpeg;mp3;h264;avc;h265;hevc;avi;

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|ARM64"><Configuration>Debug</Configuration><Platform>ARM64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64"><Configuration>Release</Configuration><Platform>ARM64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{21B60B71-559B-47F3-BE45-2D89FD112635}</ProjectGuid>
+    <RootNamespace>CineEncoder</RootNamespace><ProjectName>CineEncoder</ProjectName><TargetName>CineEncoder</TargetName>
+    <CppWinRTOptimized>true</CppWinRTOptimized><CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin><DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>16.11</MinimumVisualStudioVersion>
+    <PlatformToolset Condition="'$(PlatformToolset)'==''">v142</PlatformToolset>
+    <ApplicationType>Windows Store</ApplicationType><ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <AppContainerApplication>false</AppContainerApplication><DesktopCompatible>true</DesktopCompatible>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI><EnableMsixTooling>true</EnableMsixTooling>
+    <RuntimeIdentifiers>win10-x64;win10-arm64</RuntimeIdentifiers>
+    <AppxPackage>false</AppxPackage><WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle><NuGetTargetMoniker>native,Version=v0.0</NuGetTargetMoniker>
+    <NuGetTargetPlatformIdentifier>Windows</NuGetTargetPlatformIdentifier>
+    <NuGetTargetPlatformVersion>$(WindowsTargetPlatformVersion)</NuGetTargetPlatformVersion>
+    <FFmpegRoot Condition="'$(FFmpegRoot)'==''">$(FFMPEG_ROOT)</FFmpegRoot>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props"/>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'!='Debug'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props"/>
+  <PropertyGroup>
+    <AppxPriInitialPath></AppxPriInitialPath>
+    <OutDir Condition="'$(CineOutputDirectory)'!=''">$(CineOutputDirectory)\</OutDir>
+    <OutDir Condition="'$(CineOutputDirectory)'==''">$(MSBuildProjectDirectory)\..\..\builddir\winui-vs\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(OutDir)obj\</IntDir>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5"/>
+    <PackageReference Include="Microsoft.Windows.CppWinRT" Version="3.0.260818.1"/>
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <!-- v142 crashes on C++/WinRT consteval defaults in C++20 mode. -->
+      <LanguageStandard Condition="'$(PlatformToolset)'=='v142'">stdcpp17</LanguageStandard>
+      <AdditionalOptions Condition="'$(PlatformToolset)'=='v142'">/await:strict %(AdditionalOptions)</AdditionalOptions>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>Use</PrecompiledHeader><PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <WarningLevel>Level4</WarningLevel><MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /bigobj /Zc:char8_t- %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\..;$(FFmpegRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalLibraryDirectories>$(FFmpegRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(CineMediaLibrary);avcodec.lib;avformat.lib;avutil.lib;avfilter.lib;swscale.lib;swresample.lib;shell32.lib;ole32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml"/>
+    <Page Include="MainWindow.xaml"/>
+    <Page Include="WorkspaceInputResources.xaml"/>
+    <Midl Include="Project.idl"/>
+    <Manifest Include="app.manifest"/>
+    <ResourceCompile Include="CineEncoder.rc"/>
+    <Image Include="..\resources\icons\cine-encoder.png"><Link>cine-encoder.png</Link></Image>
+    <ClInclude Include="pch.h"/>
+    <ClInclude Include="preferences.h"/>
+    <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="MainWindow.xaml.h"><DependentUpon>MainWindow.xaml</DependentUpon></ClInclude>
+    <ClCompile Include="pch.cpp"><PrecompiledHeader>Create</PrecompiledHeader></ClCompile>
+    <ClCompile Include="App.xaml.cpp"><DependentUpon>App.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp"><DependentUpon>MainWindow.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="MainWindow.playback.cpp"/>
+    <ClCompile Include="PreviewStream.cpp"/>
+    <ClCompile Include="MainWindow.settings.cpp"/>
+    <ClCompile Include="MainWindow.smoke.cpp"/>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp"/>
+  </ItemGroup>
+  <!-- Standalone Visual Studio builds compile the same native core as CMake. -->
+  <ItemGroup Condition="'$(CineMediaLibrary)'==''">
+    <ClCompile Include="..\core\job.cpp;..\core\worker.cpp;..\core\media.cpp;..\core\hdr.cpp;..\core\settings.cpp;..\core\encoding_choices.cpp;..\core\files.cpp;..\core\queue.cpp;..\third_party\tinyxml2\tinyxml2.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+  </ItemGroup>
+  <Target Name="CheckFFmpeg" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(FFmpegRoot)\include\libavcodec\avcodec.h')" Text="Set FFmpegRoot or FFMPEG_ROOT to an MSVC-compatible FFmpeg 5.1+ shared development build."/>
+    <Error Condition="!Exists('$(FFmpegRoot)\lib\avcodec.lib')" Text="FFmpegRoot must contain MSVC import libraries in lib and runtime DLLs in bin."/>
+  </Target>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>
+  <Target Name="CopyMediaRuntime" AfterTargets="Build">
+    <ItemGroup><MediaDlls Include="$(FFmpegRoot)\bin\*.dll"/></ItemGroup>
+    <Error Condition="'@(MediaDlls)'==''" Text="No FFmpeg runtime DLLs found in $(FFmpegRoot)\bin. Use a shared FFmpeg development build."/>
+    <Copy SourceFiles="@(MediaDlls)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"/>
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\resources\icons\cine-encoder.ico" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"/>
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\resources\icons\cine-encoder.png" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"/>
+  </Target>
+</Project>

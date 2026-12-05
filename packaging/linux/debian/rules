@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+%:
+	dh $@ --buildsystem=cmake --builddirectory=builddir/package
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DFFMPEG_ROOT=
+
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/tmp

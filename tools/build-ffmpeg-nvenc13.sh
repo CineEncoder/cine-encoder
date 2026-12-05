@@ -53,4 +53,4 @@ cd "$sources/ffmpeg-9.0.1"
     --enable-libvpl --enable-gnutls --enable-nvenc
 make -j"$jobs"
 make install
-printf '\nFFmpeg installed in %s\nRerun CMake or qmake and rebuild Cine Encoder.\n' "$prefix"
+printf '\nFFmpeg installed in %s\nRerun CMake and rebuild Cine Encoder.\n' "$prefix"

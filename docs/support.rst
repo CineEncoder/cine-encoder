@@ -1,9 +1,8 @@
-
-=======
 Support
 =======
 
+`Report an issue <https://github.com/CineEncoder/cine-encoder/issues>`_.
+Include the application version, operating system, steps to reproduce the
+problem and relevant messages from the encoding log.
 
-Report a bug:
-
-`https://github.com/CineEncoder/cine-encoder/issues <https://github.com/CineEncoder/cine-encoder/issues>`_
+`Support development <https://paypal.me/CineEncoder?country.x=MD&locale.x=en_US>`_.

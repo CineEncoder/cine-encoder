@@ -1,0 +1,43 @@
+name: Linux GTK workspace
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config g++ xvfb dbus-daemon \
+            libgtk-3-dev libavcodec-dev libavformat-dev libavutil-dev \
+            libavfilter-dev libswscale-dev libswresample-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
+      - name: Build GTK application and tests
+        run: |
+          cmake -S . -B builddir/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build builddir/linux --parallel 2
+      - name: Test native workspace and encoding
+        env:
+          G_DEBUG: fatal-criticals
+          CINE_GTK_SCREENSHOT: ${{ github.workspace }}/builddir/linux/workspace.png
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' ctest --test-dir builddir/linux --output-on-failure
+      - name: Upload workspace renders and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Linux-GTK-workspace
+          path: |
+            builddir/linux/*.png
+            builddir/linux/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
