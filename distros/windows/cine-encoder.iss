@@ -42,7 +42,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\cine-encoder.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\cine-encoder.wav"; DestDir: "{app}"; Flags: ignoreversion
-Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\avcodec-*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\avformat-*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\avutil-*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\avfilter-*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\swscale-*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\swresample-*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\libgcc_s_seh-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\libstdc++-6.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\QtCreatorProjects\CineEncoder_WindowsPackageTemplate\cine_encoder_win10_x86_64\libwinpthread-1.dll"; DestDir: "{app}"; Flags: ignoreversion

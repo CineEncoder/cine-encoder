@@ -14,17 +14,10 @@
 #define ENCODERSTREAM_H
 
 #include <QObject>
-#include <QProcess>
+#include "ffmpegworker.h"
 #include <QVector>
 #include "constants.h"
 
-
-#if defined (__linux__)
-    #include <unistd.h>
-    #include <signal.h>
-#elif defined(__WIN64__)
-    #include <windows.h>
-#endif
 
 using namespace Constants;
 
@@ -39,7 +32,7 @@ public:
                       EncoderAudioParam *aParam,
                       EncoderSubtParam *sParam);
 
-    QProcess::ProcessState getEncodingState();
+    EncodingState getEncodingState();
     void pauseEncoding();
     void resumeEncoding();
     void stopEncoding();
@@ -55,19 +48,12 @@ public:
     void onEncodingCompleted();
 
 private:
-    time_t  m_loop_start;
-    QString m_preset_0,
-            m_preset,
-            m_output_file,
-            m_message,
-            m_error_message;
-
-    StreamData *m_pData;
-    QProcess   *m_pProcessEncoding;
+    QString m_error_message;
+    FFmpegWorker *m_worker;
+    bool m_active = false;
+    bool m_stopping = false;
 
 private slots:
-    void encode();
-    void progress();
     void completed(int);
     void abort();
 };

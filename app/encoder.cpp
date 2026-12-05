@@ -16,7 +16,7 @@
 #include <QMap>
 #include <iostream>
 #include <math.h>
-#include <ctime>
+#include <QDateTime>
 #include <algorithm>
 
 
@@ -26,14 +26,32 @@
 Encoder::Encoder(QObject *parent) :
     QObject(parent)
 {
-    processEncoding = new QProcess(this);
-    processEncoding->setProcessChannelMode(QProcess::MergedChannels);
-    processEncoding->setWorkingDirectory(QDir::homePath());
+    m_metadataProcess = new QProcess(this);
+    m_metadataProcess->setProcessChannelMode(QProcess::MergedChannels);
+    m_worker = new FFmpegWorker(this);
+    connect(m_worker, &FFmpegWorker::progress, this, &Encoder::onEncodingProgress);
+    connect(m_worker, &FFmpegWorker::log, this, &Encoder::onEncodingLog);
+    connect(m_worker, &QThread::finished, this, [this]() {
+        m_worker->wait();
+        if (m_stopping || m_worker->result() == FFmpegWorker::Cancelled) {
+            abort();
+        } else {
+            _error_message = m_worker->errorString();
+            completed(m_worker->result() == FFmpegWorker::Success ? 0 : 1);
+        }
+    });
 }
 
 Encoder::~Encoder()
 {
-
+    m_worker->disconnect(this);
+    m_worker->cancel();
+    m_worker->wait();
+    m_metadataProcess->disconnect(this);
+    if (m_metadataProcess->state() != QProcess::NotRunning) {
+        m_metadataProcess->kill();
+        m_metadataProcess->waitForFinished();
+    }
 }
 
 /************************************************
@@ -57,12 +75,18 @@ void Encoder::initEncoding(const QString  &temp_file,
                            int            *_fr_count,
                            int            streamCutting)
 {
+    if (m_active) return;
+    m_passDirectory.reset(new QTemporaryDir);
+    if (!m_passDirectory->isValid()) {
+        emit onEncodingInitError(tr("Cannot create a temporary directory for encoding statistics."));
+        return;
+    }
+    m_stopping = false;
+    m_paused = false;
     Print("Make preset...");
     Tables t;
     _temp_file = temp_file;
-    _input_file = input_file;
-    _output_file = output_file;
-    fr_count = _fr_count;
+    int *fr_count = _fr_count;
     int _CODEC = _cur_param[CurParamIndex::CODEC].toInt();
     int _MODE = _cur_param[CurParamIndex::MODE].toInt();
     //int _CONTAINER = _cur_param[CurParamIndex::CONTAINER].toInt();
@@ -96,31 +120,40 @@ void Encoder::initEncoding(const QString  &temp_file,
     int _REP_MATRIX = _cur_param[CurParamIndex::REP_MATRIX].toInt();
     int _REP_TRC = _cur_param[CurParamIndex::REP_TRC].toInt();
 
-    _extAudioPaths.clear();
-    _extSubPaths.clear();
-    _preset_0 = "";
-    _preset_pass1 = "";
-    _preset = "";
-    _preset_mkvmerge = "";
-    _sub_mux_param = "";
-    _error_message = "";
+    m_job = FFmpegJob();
+    m_muxJob = FFmpegJob();
+    m_metadataArguments.clear();
+    _error_message.clear();
     _flag_two_pass = false;
-    _flag_hdr = false;
+    _flag_hdr = t.arr_params[_CODEC].hdr;
     _mux_mode = false;
     *fr_count = 0;
+
+    const auto &codec = t.arr_params[_CODEC];
+    m_job.video = codec.video;
+    m_job.muxOptions = codec.muxOptions;
+    m_job.metadata = codec.metadata;
+    if (codec.creationTime)
+        m_job.metadata["creation_time"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+    m_job.copyMetadata = false;
+    m_job.copyChapters = false;
+    m_job.inputs.append(FFmpegJob::Input(input_file, 0, {{"probesize", "100M"}, {"analyzeduration", "50M"}}));
+    m_job.streams.append(FFmpegJob::StreamMapping(0, FFmpegJob::MediaType::Video, 0, true));
+    m_job.output = _flag_hdr ? temp_file : output_file;
+    m_job.passLogPrefix = m_passDirectory->path() + "/pass";
+
+    m_muxJob.inputs.append(FFmpegJob::Input(temp_file));
+    m_muxJob.output = output_file;
+    m_muxJob.streams = {{0, FFmpegJob::MediaType::Video, 0, true},
+                        {0, FFmpegJob::MediaType::Audio, -1, true}};
+    m_muxJob.muxOptions["movflags"] = "+write_colr";
 
     /****************************************** Resize ****************************************/
     QString resize_vf = "";
     const QString new_width = (t.arr_width[_WIDTH] != "Source") ? t.arr_width[_WIDTH] : _width;
     const QString new_height = (t.arr_height[_HEIGHT] != "Source") ? t.arr_height[_HEIGHT] : _height;
     if ((t.arr_width[_WIDTH] != "Source") || (t.arr_height[_HEIGHT] != "Source")) {
-        if (_CODEC >= CODEC_QSV_FIRST && _CODEC <= CODEC_QSV_LAST) // QSV
-            resize_vf = QString("scale_qsv=w=%1:h=%2,setsar=1:1").arg(new_width, new_height);
-        else
-        if (_CODEC >= CODEC_VAAPI_FIRST && _CODEC <= CODEC_VAAPI_LAST) // VAAPI
-            resize_vf = QString("scale_vaapi=w=%1:h=%2,setsar=1:1").arg(new_width, new_height);
-        else
-            resize_vf = QString("scale=%1:%2,setsar=1:1").arg(new_width, new_height);
+        resize_vf = QString("scale=%1:%2,setsar=1:1").arg(new_width, new_height);
     }
 
     /******************************************* FPS *****************************************/
@@ -131,13 +164,7 @@ void Encoder::initEncoding(const QString  &temp_file,
     if (t.frame_rate[_FRAME_RATE] != "Source") {
         fps_dest = t.frame_rate[_FRAME_RATE].toDouble();
         if (_BLENDING == t.Blending::Simple) {
-            if (_CODEC >= CODEC_QSV_FIRST && _CODEC <= CODEC_QSV_LAST) // QSV
-                fps_vf = QString("vpp_qsv=framerate=%1").arg(t.frame_rate[_FRAME_RATE]);
-            else
-            if (_CODEC >= CODEC_VAAPI_FIRST && _CODEC <= CODEC_VAAPI_LAST) // VAAPI
-                fps_vf = QString("fps=fps=%1").arg(t.frame_rate[_FRAME_RATE]);
-            else
-                fps_vf = QString("fps=fps=%1").arg(t.frame_rate[_FRAME_RATE]);
+            fps_vf = QString("fps=fps=%1").arg(t.frame_rate[_FRAME_RATE]);
         }
         else
         if (_BLENDING == t.Blending::Interpolated)
@@ -157,7 +184,7 @@ void Encoder::initEncoding(const QString  &temp_file,
     QVector<double> extDurVect;
     foreach (auto dur, FIELDS(externAudioDuration))
         extDurVect.push_back(0.001*dur.toDouble());
-    double minExtTime = *std::min_element(std::begin(extDurVect), std::end(extDurVect));
+    double minExtTime = extDurVect.isEmpty() ? 0 : *std::min_element(std::begin(extDurVect), std::end(extDurVect));
     Print("Min external time: " << minExtTime);
 
     double duration = _endTime - _startTime;
@@ -171,321 +198,126 @@ void Encoder::initEncoding(const QString  &temp_file,
         }
     }
     Print("Cut duration: " << duration);
-    QString _splitStartParam("");
-    QString _splitParam("");
+    m_job.duration = duration > 0 ? duration : _dur;
+    *fr_count = rnd(m_job.duration * fps_dest);
+    if (*fr_count <= 0) {
+        emit onEncodingInitError(tr("The file does not contain FPS information!\nSelect the correct input file!"));
+        return;
+    }
     if (duration > 0) {
-        *fr_count = rnd(duration * fps_dest);
-        _splitStartParam += t.arr_codec[_CODEC][0] == tr("Source") ? " -copyts" : " -copytb 0"; //-copytb 0
-        _splitStartParam += QString(" -ss %1").arg(QString::number(_startTime, 'f', 3));
-        _splitParam = QString("-vframes %1 ").arg(numToStr(*fr_count));
-        //_splitParam = QString("-ss %1 -t %1 ").arg(QString::number(duration, 'f', 3));
-    } else {
-        *fr_count = rnd(_dur * fps_dest);
+        m_job.inputs[0].start = _startTime;
+        m_job.maxVideoFrames = *fr_count;
     }
+    m_muxJob.duration = m_job.duration;
 
-    /************************************** Video metadata ************************************/
+    /************************************** Metadata and streams ******************************/
 
-    QVector<QString> videoMetadata(data.videoMetadata.size(), "");
-    QString _videoMetadataParam("");
+    m_job.streams[0].metadata["title"] = globalTitle.isEmpty()
+        ? data.videoMetadata.value(VIDEO_TITLE) : globalTitle;
+    const QPair<const char *, int> fields[] = {
+        {"title", VIDEO_MOVIENAME}, {"author", VIDEO_AUTHOR}, {"description", VIDEO_DESCRIPTION},
+        {"year", VIDEO_YEAR}, {"author", VIDEO_PERFORMER}
+    };
+    for (const auto &field : fields)
+        if (!data.videoMetadata.value(field.second).isEmpty())
+            m_job.metadata[field.first] = data.videoMetadata[field.second];
 
-    if (globalTitle != "") {
-        videoMetadata[0] = QString("-metadata:s:v:0 title=%1 ").arg(globalTitle.replace(" ", "\u00A0"));
-    } else {
-        if (data.videoMetadata[VIDEO_TITLE] != "")
-            videoMetadata[0] = QString("-metadata:s:v:0 title=%1 ").arg(data.videoMetadata[VIDEO_TITLE]
-                                                                        .replace(" ", "\u00A0"));
-        else
-            videoMetadata[0] = QString("-map_metadata:s:v:0 -1 ");
-    }
-    if (data.videoMetadata[VIDEO_MOVIENAME] != "") {
-        videoMetadata[1] = QString("-metadata title=%1 ").arg(data.videoMetadata[VIDEO_MOVIENAME]
-                                                              .replace(" ", "\u00A0"));
-    }
-    if (data.videoMetadata[VIDEO_AUTHOR] != "") {
-        videoMetadata[2] = QString("-metadata author=%1 ").arg(data.videoMetadata[VIDEO_AUTHOR]
-                                                               .replace(" ", "\u00A0"));
-    }
-    if (data.videoMetadata[VIDEO_DESCRIPTION] != "") {
-        videoMetadata[3] = QString("-metadata description=%1 ").arg(data.videoMetadata[VIDEO_DESCRIPTION]
-                                                                    .replace(" ", "\u00A0"));
-    }
-    if (data.videoMetadata[VIDEO_YEAR] != "") {
-        videoMetadata[4] = QString("-metadata year=%1 ").arg(data.videoMetadata[VIDEO_YEAR].replace(" ", ""));
-    }
-    if (data.videoMetadata[VIDEO_PERFORMER] != "") {
-        videoMetadata[5] = QString("-metadata author=%1 ").arg(data.videoMetadata[VIDEO_PERFORMER]
-                                                               .replace(" ", "\u00A0"));
-    }
-    for (int i = 0; i < 6; i++) {
-        _videoMetadataParam += videoMetadata[i];
-    }
-
-    /************************************** Audio streams ************************************/
-
-    QVector<QString> audioLang(CHECKS(audioChecks).size(), ""),
-                     audioTitle(CHECKS(audioChecks).size(), ""),
-                     audioMap(CHECKS(audioChecks).size(), ""),
-                     audioDef(CHECKS(audioChecks).size(), "");
-    QString _audioMapParam(""),
-            _audioMetadataParam("");
-    int     audioNum = 0;
-
+    auto addTrack = [this](int input, FFmpegJob::MediaType type, int ordinal,
+                          const QString &language, const QString &title, bool isDefault) {
+        FFmpegJob::StreamMapping track(input, type, ordinal, true);
+        track.metadata = {{"language", language}, {"title", title}};
+        track.disposition = isDefault ? 1 : 0;
+        m_job.streams.append(track);
+    };
     Q_LOOP(k, 0, CHECKS(audioChecks).size()) {
-        if (CHECKS(audioChecks)[k] == true) {
-            audioMap[k] = QString("-map 0:a:%1? ").arg(numToStr(k));
-            audioLang[k] = QString("-metadata:s:a:%1 language=%2 ")
-                           .arg(numToStr(audioNum), FIELDS(audioLangs)[k].replace(" ", "\u00A0"));
-            audioTitle[k] = QString("-metadata:s:a:%1 title=%2 ")
-                            .arg(numToStr(audioNum), FIELDS(audioTitles)[k].replace(" ", "\u00A0"));
-            audioDef[k] = QString("-disposition:a:%1 %2 ")
-                           .arg(numToStr(audioNum), CHECKS(audioDef)[k] ? "default" : "0");
-            audioNum++;
-        }
-        _audioMapParam += audioMap[k];
-        _audioMetadataParam += audioLang[k] + audioTitle[k] + audioDef[k];
+        if (CHECKS(audioChecks)[k])
+            addTrack(0, FFmpegJob::MediaType::Audio, k,
+                     FIELDS(audioLangs).value(k), FIELDS(audioTitles).value(k), CHECKS(audioDef).value(k));
     }
-
-    /********************************* External Audio streams ************************************/
-
-    QVector<QString> extAudioLang(CHECKS(externAudioChecks).size(), ""),
-                     extAudioTitle(CHECKS(externAudioChecks).size(), ""),
-                     extAudioMap(CHECKS(externAudioChecks).size(), ""),
-                     extAudioDef(CHECKS(externAudioChecks).size(), "");
-    int extTrackNum = 1;
-
     Q_LOOP(k, 0, CHECKS(externAudioChecks).size()) {
-        if (CHECKS(externAudioChecks)[k] == true) {
-            _extAudioPaths << "-i" << FIELDS(externAudioPath)[k];
-            extAudioMap[k] = QString("-map %1:a? ").arg(numToStr(extTrackNum));
-            extAudioLang[k] = QString("-metadata:s:a:%1 language=%2 ")
-                           .arg(numToStr(audioNum), FIELDS(externAudioLangs)[k].replace(" ", "\u00A0"));
-            extAudioTitle[k] = QString("-metadata:s:a:%1 title=%2 ")
-                            .arg(numToStr(audioNum), FIELDS(externAudioTitles)[k].replace(" ", "\u00A0"));
-            extAudioDef[k] = QString("-disposition:a:%1 %2 ")
-                           .arg(numToStr(audioNum), CHECKS(externAudioDef)[k] ? "default" : "0");
-            audioNum++;
-            extTrackNum++;
+        if (CHECKS(externAudioChecks)[k]) {
+            const int input = m_job.inputs.size();
+            m_job.inputs.append(FFmpegJob::Input(FIELDS(externAudioPath).value(k)));
+            addTrack(input, FFmpegJob::MediaType::Audio, -1, FIELDS(externAudioLangs).value(k),
+                     FIELDS(externAudioTitles).value(k), CHECKS(externAudioDef).value(k));
         }
-        _audioMapParam += extAudioMap[k];
-        _audioMetadataParam += extAudioLang[k] + extAudioTitle[k] + extAudioDef[k];
     }
-
-    /**************************************** Subtitles **************************************/
-
-    QVector<QString> subtitleLang(CHECKS(subtChecks).size(), ""),
-                     subtitleTitle(CHECKS(subtChecks).size(), ""),
-                     subtitleMap(CHECKS(subtChecks).size(), ""),
-                     subtitleDef(CHECKS(subtChecks).size(), "");
-    QString _subtitleMapParam(""),
-            _subtitleMetadataParam("");
-    int     subtNum = 0;
-
     Q_LOOP(k, 0, CHECKS(subtChecks).size()) {
-        if (CHECKS(subtChecks)[k] == true) {
-            subtitleMap[k] = QString("-map 0:s:%1? ").arg(numToStr(k));
-            subtitleLang[k] = QString("-metadata:s:s:%1 language=%2 ")
-                           .arg(numToStr(subtNum), FIELDS(subtLangs)[k].replace(" ", "\u00A0"));
-            subtitleTitle[k] = QString("-metadata:s:s:%1 title=%2 ")
-                            .arg(numToStr(subtNum), FIELDS(subtTitles)[k].replace(" ", "\u00A0"));
-            subtitleDef[k] = QString("-disposition:s:%1 %2 ")
-                           .arg(numToStr(subtNum), CHECKS(subtDef)[k] ? "default" : "0");
-            subtNum++;
-        }
-        _subtitleMapParam += subtitleMap[k];
-        _subtitleMetadataParam += subtitleLang[k] + subtitleTitle[k] + subtitleDef[k];
+        if (CHECKS(subtChecks)[k])
+            addTrack(0, FFmpegJob::MediaType::Subtitle, k,
+                     FIELDS(subtLangs).value(k), FIELDS(subtTitles).value(k), CHECKS(subtDef).value(k));
     }
-
-    /****************************** External Subtitle streams *********************************/
-
-    QVector<QString> extSubLang(CHECKS(externSubtChecks).size(), ""),
-                     extSubTitle(CHECKS(externSubtChecks).size(), ""),
-                     extSubMap(CHECKS(externSubtChecks).size(), ""),
-                     extSubDef(CHECKS(externSubtChecks).size(), "");
-
     Q_LOOP(k, 0, CHECKS(externSubtChecks).size()) {
-        if (CHECKS(externSubtChecks)[k] == true) {
-            _extSubPaths << "-i" << FIELDS(externSubtPath)[k];
-            extSubMap[k] = QString("-map %1:s? ").arg(numToStr(extTrackNum));
-            extSubLang[k] = QString("-metadata:s:s:%1 language=%2 ")
-                           .arg(numToStr(subtNum), FIELDS(externSubtLangs)[k].replace(" ", "\u00A0"));
-            extSubTitle[k] = QString("-metadata:s:s:%1 title=%2 ")
-                            .arg(numToStr(subtNum), FIELDS(externSubtTitles)[k].replace(" ", "\u00A0"));
-            extSubDef[k] = QString("-disposition:s:%1 %2 ")
-                           .arg(numToStr(subtNum), CHECKS(externSubtDef)[k] ? "default" : "0");
-            subtNum++;
-            extTrackNum++;
+        if (CHECKS(externSubtChecks)[k]) {
+            const int input = m_job.inputs.size();
+            m_job.inputs.append(FFmpegJob::Input(FIELDS(externSubtPath).value(k)));
+            addTrack(input, FFmpegJob::MediaType::Subtitle, -1, FIELDS(externSubtLangs).value(k),
+                     FIELDS(externSubtTitles).value(k), CHECKS(externSubtDef).value(k));
         }
-        _subtitleMapParam += extSubMap[k];
-        _subtitleMetadataParam += extSubLang[k] + extSubTitle[k] + extSubDef[k];
     }
-
-    /************************************* Codec module ***************************************/
-
-    const QString hwaccel = t.arr_params[_CODEC][1];
-    const QString hwaccel_filter_vf = t.arr_params[_CODEC][3];
-    _flag_hdr = static_cast<bool>(t.arr_params[_CODEC][2].toInt());
 
     /************************************* Level module **************************************/
 
+    auto &videoOptions = m_job.video.options;
     const QString selected_level = t.arr_level[_CODEC][_LEVEL];
-    const QString level = (selected_level != "" && selected_level != tr("Auto")) ?
-                QString("-level:v %1 ").arg(selected_level) : "";
+    if (!selected_level.isEmpty() && selected_level != tr("Auto"))
+        videoOptions["level"] = selected_level;
 
-    /************************************* Mode module ***************************************/
+    /************************************* Rate control ***************************************/
 
-    QString mode = "";
-    const QString bitrate = QString::number(1000000.0*_BQR.toDouble(), 'f', 0);
-    const QString minrate = QString::number(1000000.0*_MINRATE.toDouble(), 'f', 0);
-    const QString maxrate = QString::number(1000000.0*_MAXRATE.toDouble(), 'f', 0);
-    const QString bufsize = QString::number(1000000.0*_BUFSIZE.toDouble(), 'f', 0);
+    const QString bitrate = QString::number(1000000.0 * _BQR.toDouble(), 'f', 0);
+    const QString minrate = QString::number(1000000.0 * _MINRATE.toDouble(), 'f', 0);
+    const QString maxrate = QString::number(1000000.0 * _MAXRATE.toDouble(), 'f', 0);
+    const QString bufsize = QString::number(1000000.0 * _BUFSIZE.toDouble(), 'f', 0);
     const QString selected_mode = t.arr_mode[_CODEC][_MODE];
-
-    if (selected_mode == "CBR") {
-        mode = QString("-b:v %1 -minrate %1 -maxrate %1 -bufsize %2 ").arg(bitrate, bufsize);
+    if (selected_mode == "CBR" || selected_mode == "ABR" || selected_mode == "VBR" || selected_mode == "VBR_NV")
+        videoOptions["b"] = bitrate;
+    if (selected_mode == "CBR" || selected_mode == "VBR" || selected_mode == "VBR_NV") {
+        videoOptions["minrate"] = selected_mode == "CBR" ? bitrate : minrate;
+        videoOptions["maxrate"] = selected_mode == "CBR" ? bitrate : maxrate;
+        videoOptions["bufsize"] = bufsize;
     }
-    else
-    if (selected_mode == "ABR") {
-        mode = QString("-b:v %1 ").arg(bitrate);
-    }
-    else
-    if (selected_mode == "VBR") {
-        mode = QString("-b:v %1 -minrate %2 -maxrate %3 -bufsize %4 ").arg(bitrate, minrate, maxrate, bufsize);
-    }
-    else
-    if (selected_mode == "VBR_NV") {
-        mode = QString("-b:v %1 -minrate %2 -maxrate %3 -bufsize %4 -rc vbr ").arg(bitrate, minrate, maxrate, bufsize);
-    }
-    else
-    if (selected_mode == "CRF") {
-        mode = QString("-crf %1 ").arg(_BQR);
-    }
-    else
+    if (selected_mode == "VBR_NV") videoOptions["rc"] = "vbr";
+    if (selected_mode == "CRF") videoOptions["crf"] = _BQR;
     if (selected_mode == "CQP") {
-        mode = QString("-b:v 0 -cq %1 -qmin %1 -qmax %1 ").arg(_BQR);
+        videoOptions["b"] = "0";
+        videoOptions["cq"] = videoOptions["qmin"] = videoOptions["qmax"] = _BQR;
     }
-    else
     if (selected_mode == "CQP_QS") {
-        mode = QString("-global_quality %1 -look_ahead 1 ").arg(_BQR);
+        videoOptions["global_quality"] = _BQR;
+        videoOptions["look_ahead"] = "1";
     }
-    else
     if (selected_mode == "CQP_VA") {
-        mode = QString("-qp %1 -rc_mode 4 ").arg(_BQR);
+        videoOptions["qp"] = _BQR;
+        videoOptions["rc_mode"] = "4";
     }
-
-    /************************************* Preset module ***************************************/
-
-    QString preset = "";
     const QString selected_preset = t.getCurrentPreset(_CODEC, _PRESET);
-    if (selected_preset != "" && selected_preset != tr("None")) {
-        preset = QString("-preset ") + selected_preset.toLower() + QString(" ");
-    }
-
-    /************************************* Pass module ***************************************/
+    if (!selected_preset.isEmpty() && selected_preset != tr("None"))
+        videoOptions["preset"] = selected_preset.toLower();
 
     const QString selected_pass = t.arr_pass[_CODEC][_PASS];
-    QString pass = "";
-    QString pass1 = "";
-    if (selected_pass == tr("2 Pass_x265")) {
-        pass = "-x265-params pass=2 ";
-        pass1 = "-x265-params pass=1 ";
-        _flag_two_pass = true;
-    }
-    else
-    if (selected_pass == tr("2 Pass")) {
-        pass = "-pass 2 ";
-        pass1 = "-pass 1 ";
-        _flag_two_pass = true;
-    }
-    else
-    if (selected_pass == tr("2 Pass Optimisation")) {
-        pass = "-2pass 1 ";
-    }
+    _flag_two_pass = selected_pass == tr("2 Pass_x265") || selected_pass == tr("2 Pass");
+    if (_flag_two_pass) m_job.video.pass = FFmpegJob::Pass::Second;
+    if (selected_pass == tr("2 Pass Optimisation")) videoOptions["multipass"] = "fullres";
 
-    /************************************* Audio module ***************************************/
-
-    QString acodec = "";
-    const QString selected_acodec = t.arr_acodec[_CODEC][_AUDIO_CODEC];
-    QString selected_bitrate = "";
-
-    QString sampling = "";
-    const QString selected_sampling = t.arr_sampling[_AUDIO_SAMPLING];
-    if (selected_sampling != "Source") {
-        sampling = QString("-af aresample=%1:resampler=soxr ").arg(selected_sampling);
+    m_job.audio = t.audioSettings(t.arr_acodec[_CODEC][_AUDIO_CODEC], _AUDIO_BITRATE,
+                                 _AUDIO_SAMPLING, _AUDIO_CHANNELS);
+    QString subtitleCodec;
+    if (container == "mkv") subtitleCodec = "ass";
+    else if (container == "webm") subtitleCodec = "webvtt";
+    else if (container == "mp4" || container == "mov") subtitleCodec = "mov_text";
+    else emit onEncodingError(tr("Container '%1' will be transcoded without subtitles.").arg(container), true);
+    if (!subtitleCodec.isEmpty()) {
+        m_muxJob.subtitle = FFmpegJob::StreamOptions(subtitleCodec);
+        m_muxJob.streams.append(FFmpegJob::StreamMapping(0, FFmpegJob::MediaType::Subtitle, -1, true));
     }
-
-    QString channels = "";
-    const QString selected_channels = t.arr_channels[_AUDIO_CHANNELS];
-    if (selected_channels != "Source") {
-        channels = QString(" -ac %1").arg(selected_channels);
-    }
-
-    if (selected_acodec == "AAC") {
-        selected_bitrate = t.arr_bitrate[0][_AUDIO_BITRATE];
-        acodec = QString("-c:a aac -b:a %1").arg(selected_bitrate);
-    }
-    else
-    if (selected_acodec == "AC3") {
-        selected_bitrate = t.arr_bitrate[1][_AUDIO_BITRATE];
-        acodec = QString("-c:a ac3 -b:a %1").arg(selected_bitrate);
-    }
-    else
-    if (selected_acodec == "DTS") {
-        selected_bitrate = t.arr_bitrate[2][_AUDIO_BITRATE];
-        acodec = QString("-strict -2 -c:a dca -b:a %1").arg(selected_bitrate);
-    }
-    else
-    if (selected_acodec == "Vorbis") {
-        selected_bitrate = t.arr_bitrate[3][_AUDIO_BITRATE];
-        acodec = QString("-c:a libvorbis -b:a %1").arg(selected_bitrate);
-    }
-    else
-    if (selected_acodec == "Opus") {
-        selected_bitrate = t.arr_bitrate[4][_AUDIO_BITRATE];
-        acodec = QString("-c:a libopus -b:a %1").arg(selected_bitrate);
-    }
-    else
-    if (selected_acodec == "PCM 16 bit") {
-        acodec = "-c:a pcm_s16le";
-    }
-    else
-    if (selected_acodec == "PCM 24 bit") {
-        acodec = "-c:a pcm_s24le";
-    }
-    else
-    if (selected_acodec == "PCM 32 bit") {
-        acodec = "-c:a pcm_s32le";
-    }
-    else
-    if (selected_acodec == tr("Source")) {
-        acodec = "-c:a copy";
-    }
-    const QString audio_param = sampling + acodec + channels;
-
-    /************************************ Subtitle module *************************************/
-
-    QString sub_param("");
-    if (container == "mkv") {
-        _sub_mux_param = QString("-c:s ass");
-    }
-    else
-    if (container == "webm") {
-        _sub_mux_param = QString("-c:s webvtt");
-    }
-    else
-    if (container == "mp4" || container == "mov") {
-        _sub_mux_param = QString("-c:s mov_text");
-    }
+    if (_flag_hdr) m_job.subtitle = FFmpegJob::StreamOptions("ass");
+    else if (!subtitleCodec.isEmpty()) m_job.subtitle = FFmpegJob::StreamOptions(subtitleCodec);
     else {
-        _sub_mux_param = QString("-sn");
-        emit onEncodingError(tr("Container \'%1\' will be transcoded without subtitles.")
-                             .arg(container), true);
-    }
-
-    if (_flag_hdr) {
-        sub_param = QString(" -c:s ass");
-    }
-    else {
-        sub_param = QString(" ") + _sub_mux_param;
+        auto &streams = m_job.streams;
+        streams.erase(std::remove_if(streams.begin(), streams.end(), [](const FFmpegJob::StreamMapping &stream) {
+            return stream.type == FFmpegJob::MediaType::Subtitle;
+        }), streams.end());
     }
 
     /************************************* Color module ***************************************/
@@ -510,7 +342,6 @@ void Encoder::initEncoding(const QString  &temp_file,
         {"",                ""}
     };
 
-    QString colorprim = "";
     QString colorprim_vf = "";
     const QString selected_colorprim = arr_colorprim[_PRIMARY];
     if (!curr_colorprim.contains(_hdr[CUR_COLOR_PRIMARY])) {
@@ -520,15 +351,13 @@ void Encoder::initEncoding(const QString  &temp_file,
     }
     if (selected_colorprim == "Source") {
         if (_hdr[CUR_COLOR_PRIMARY] != "") {
-            colorprim = QString("-color_primaries %1 ").arg(curr_colorprim[_hdr[CUR_COLOR_PRIMARY]]);
+            videoOptions["color_primaries"] = curr_colorprim[_hdr[CUR_COLOR_PRIMARY]];
         }
     }
     else {
-        colorprim = QString("-color_primaries %1 ").arg(selected_colorprim);
+        videoOptions["color_primaries"] = selected_colorprim;
         if (_REP_PRIM == 2) {
             colorprim_vf = QString("zscale=p=%1").arg(selected_colorprim);
-        } else {
-
         }
     }
 
@@ -555,7 +384,6 @@ void Encoder::initEncoding(const QString  &temp_file,
         {"",                        ""}
     };
 
-    QString colormatrix = "";
     QString colormatrix_vf = "";
     const QString selected_colormatrix = arr_colormatrix[_MATRIX];
     if (!curr_colormatrix.contains(_hdr[CUR_COLOR_MATRIX])) {
@@ -565,15 +393,13 @@ void Encoder::initEncoding(const QString  &temp_file,
     }
     if (selected_colormatrix == "Source") {
         if (_hdr[CUR_COLOR_MATRIX] != "") {
-            colormatrix = QString("-colorspace %1 ").arg(curr_colormatrix[_hdr[CUR_COLOR_MATRIX]]);
+            videoOptions["colorspace"] = curr_colormatrix[_hdr[CUR_COLOR_MATRIX]];
         }
     }
     else {
-        colormatrix = QString("-colorspace %1 ").arg(selected_colormatrix);
+        videoOptions["colorspace"] = selected_colormatrix;
         if (_REP_MATRIX == 2) {
             colormatrix_vf = QString("zscale=m=%1").arg(selected_colormatrix);
-        } else {
-
         }
     }
 
@@ -604,7 +430,6 @@ void Encoder::initEncoding(const QString  &temp_file,
         {"",                         ""}
     };
 
-    QString transfer = "";
     QString transfer_vf = "";
     const QString selected_transfer = arr_trc[_TRC];
     if (!curr_transfer.contains(_hdr[CUR_TRANSFER])) {
@@ -614,120 +439,38 @@ void Encoder::initEncoding(const QString  &temp_file,
     }
     if (selected_transfer == "Source") {
         if (_hdr[CUR_TRANSFER] != "") {
-            transfer = QString("-color_trc %1 ").arg(curr_transfer[_hdr[CUR_TRANSFER]]);
+            videoOptions["color_trc"] = curr_transfer[_hdr[CUR_TRANSFER]];
         }
     }
     else {
-        transfer = QString("-color_trc %1 ").arg(selected_transfer);
+        videoOptions["color_trc"] = selected_transfer;
         if (_REP_TRC == 2) {
             transfer_vf = QString("zscale=t=%1").arg(selected_transfer);
-        } else {
-
         }
     }
 
-    const int vf_size = 6;
-    const QString vf_transform_arr[vf_size] = {
-        hwaccel_filter_vf,
-        fps_vf,
-        resize_vf,
-        colorprim_vf,
-        colormatrix_vf,
-        transfer_vf,
-    };
+    QStringList filters;
+    for (const QString &filter : {fps_vf, resize_vf, colorprim_vf, colormatrix_vf, transfer_vf})
+        if (!filter.isEmpty()) filters.append(filter);
+    m_job.video.filter = filters.join(',');
 
-    QString vf = "";
-    int pos = 0;
-    for (int n = 0; n < vf_size; n ++) {
-        if (vf_transform_arr[n] != "") {
-            pos++;
-            if (pos == 1) {
-                vf += vf_transform_arr[n];
-            } else {
-                vf += "," + vf_transform_arr[n];
-            }
-        }
-    }
+    /************************************* HDR metadata ***************************************/
 
-    QString transform = "";
-    if (vf != "") {
-        transform = QString("-vf %1 ").arg(vf);
-    }
+    if (_flag_hdr) {
+        if (_COLOR_RANGE == 1 || (_COLOR_RANGE == 0 && _hdr[CUR_COLOR_RANGE] == "Full"))
+            videoOptions["color_range"] = "pc";
+        else if (_COLOR_RANGE == 2 || (_COLOR_RANGE == 0 && _hdr[CUR_COLOR_RANGE] == "Limited"))
+            videoOptions["color_range"] = "tv";
 
-    const QString codec = QString("-map 0:v:0? ") + _audioMapParam + _subtitleMapParam +
-                    QString("-map_metadata -1 -map_chapters -1 ") + _videoMetadataParam + _audioMetadataParam +
-                    _subtitleMetadataParam + transform + t.arr_params[_CODEC][0];
-
-    /************************************* HDR module ***************************************/
-
-    QString color_range = "";
-    QString max_lum = "";
-    QString min_lum = "";
-    QString max_cll = "";
-    QString max_fall = "";
-    QString chroma_coord = "";
-    QString white_coord = "";
-    if (_flag_hdr == true) {
-
-        /********************************* Color range module **********************************/
-
-        if (_COLOR_RANGE == 0) {                             // color range
-            if (_hdr[CUR_COLOR_RANGE] == "Limited")
-                color_range = "-color_range tv ";
-            else
-            if (_hdr[CUR_COLOR_RANGE] == "Full")
-                color_range = "-color_range pc ";
-        }
-        else
-        if (_COLOR_RANGE == 1) {
-            color_range = "-color_range pc ";
-        }
-        else
-        if (_COLOR_RANGE == 2) {
-            color_range = "-color_range tv ";
-        }
-
-        /************************************* Lum module ***************************************/
-
-        if (_MAX_LUM != "") {                           // max lum
-            max_lum = QString("-s max-luminance=%1 ").arg(_MAX_LUM);
-        } else {
-            if (_hdr[CUR_MAX_LUM] != "") {
-                max_lum = QString("-s max-luminance=%1 ").arg(_hdr[CUR_MAX_LUM]);
-            } else {
-                max_lum = "-d max-luminance ";
-            }
-        }
-
-        if (_MIN_LUM != "") {                           // min lum
-            min_lum = QString("-s min-luminance=%1 ").arg(_MIN_LUM);
-        } else {
-            if (_hdr[CUR_MIN_LUM] != "") {
-                min_lum = QString("-s min-luminance=%1 ").arg(_hdr[CUR_MIN_LUM]);
-            } else {
-                min_lum = "-d min-luminance ";
-            }
-        }
-
-        if (_MAX_CLL != "") {                           // max cll
-            max_cll = QString("-s max-content-light=%1 ").arg(_MAX_CLL);
-        } else {
-            if (_hdr[CUR_MAX_CLL] != "") {
-                max_cll = QString("-s max-content-light=%1 ").arg(_hdr[CUR_MAX_CLL]);
-            } else {
-                max_cll = "-d max-content-light ";
-            }
-        }
-
-        if (_MAX_FALL != "") {                           // max fall
-            max_fall = QString("-s max-frame-light=%1 ").arg(_MAX_FALL);
-        } else {
-            if (_hdr[CUR_MAX_FALL] != "") {
-                max_fall = QString("-s max-frame-light=%1 ").arg(_hdr[CUR_MAX_FALL]);
-            } else {
-                max_fall = "-d max-frame-light ";
-            }
-        }
+        // MKVToolNix is an external tool: keep its arguments as separate values.
+        auto editProperty = [this](const QString &name, const QString &value) {
+            if (value.isEmpty()) m_metadataArguments << "-d" << name;
+            else m_metadataArguments << "-s" << name + '=' + value;
+        };
+        editProperty("max-luminance", _MAX_LUM.isEmpty() ? _hdr[CUR_MAX_LUM] : _MAX_LUM);
+        editProperty("min-luminance", _MIN_LUM.isEmpty() ? _hdr[CUR_MIN_LUM] : _MIN_LUM);
+        editProperty("max-content-light", _MAX_CLL.isEmpty() ? _hdr[CUR_MAX_CLL] : _MAX_CLL);
+        editProperty("max-frame-light", _MAX_FALL.isEmpty() ? _hdr[CUR_MAX_FALL] : _MAX_FALL);
 
         /************************************* Display module ***************************************/
 
@@ -807,133 +550,42 @@ void Encoder::initEncoding(const QString  &temp_file,
             }
         }
 
-        if (current_coord[red_x] == "") {
-            chroma_coord = "-d chromaticity-coordinates-red-x -d chromaticity-coordinates-red-y "
-                           "-d chromaticity-coordinates-green-x -d chromaticity-coordinates-green-y "
-                           "-d chromaticity-coordinates-blue-x -d chromaticity-coordinates-blue-y ";
-        } else {
-            chroma_coord = QString("-s chromaticity-coordinates-red-x=%1 -s chromaticity-coordinates-red-y=%2 "
-                                   "-s chromaticity-coordinates-green-x=%3 -s chromaticity-coordinates-green-y=%4 "
-                                   "-s chromaticity-coordinates-blue-x=%5 -s chromaticity-coordinates-blue-y=%6 ")
-                                   .arg(current_coord[red_x], current_coord[red_y], current_coord[green_x],
-                                        current_coord[green_y], current_coord[blue_x], current_coord[blue_y]);
-        }
-        if (current_coord[white_x] == "") {
-            white_coord = "-d white-coordinates-x -d white-coordinates-y ";
-        } else {
-            white_coord = QString("-s white-coordinates-x=%1 -s white-coordinates-y=%2 ").arg(current_coord[white_x], current_coord[white_y]);
-        }
+        const QString coordinateProperties[] = {
+            "chromaticity-coordinates-red-x", "chromaticity-coordinates-red-y",
+            "chromaticity-coordinates-green-x", "chromaticity-coordinates-green-y",
+            "chromaticity-coordinates-blue-x", "chromaticity-coordinates-blue-y",
+            "white-coordinates-x", "white-coordinates-y"
+        };
+        for (int i = red_x; i <= white_y; ++i) editProperty(coordinateProperties[i], current_coord[i]);
     }
-
-    /************************************* Result module ***************************************/
-
-    _preset_0 = "-hide_banner -probesize 100M -analyzeduration 50M" + hwaccel + _splitStartParam;
-    _preset_pass1 = _splitParam + codec + level + preset + mode + pass1 + color_range
-            + colorprim + colormatrix + transfer + "-an -sn -f null /dev/null";
-    _preset = _splitParam + codec + level + preset + mode + pass + color_range
-            + colorprim + colormatrix + transfer + audio_param + sub_param;
-    _preset_mkvmerge = QString("%1%2%3%4%5%6 ").arg(max_cll, max_fall, max_lum, min_lum, chroma_coord, white_coord);
-    Print("Flag two-pass: " << _flag_two_pass);
-    Print("Flag HDR: " << _flag_hdr);
-    Print("preset_0: " << _preset_0.toStdString());
-
-    QString log("");
-    if (_flag_two_pass && _flag_hdr) {
-        Print("preset_pass1: " << _preset_pass1.toStdString());
-        Print("preset: " << _preset.toStdString());
-        Print("preset_mkvpropedit: " << _preset_mkvmerge.toStdString());
-        log = QString("Preset pass 1: %1 -i <input file> %2\n"
-                      "Preset pass 2: %3 -i <input file> %4 -y <output file>\n"
-                      "Preset mkvpropedit: %5\n")
-                .arg(_preset_0, _preset_pass1, _preset_0, _preset, _preset_mkvmerge);
-    }
-    else
-    if (_flag_two_pass && !_flag_hdr) {
-        Print("preset_pass1: " << _preset_pass1.toStdString());
-        Print("preset: " << _preset.toStdString());
-        log = QString("Preset pass 1: %1 -i <input file> %2\n"
-                      "Preset pass 2: %3 -i <input file> %4 -y <output file>\n")
-                .arg(_preset_0, _preset_pass1, _preset_0, _preset);
-    }
-    else
-    if (!_flag_two_pass && _flag_hdr) {
-        Print("preset: " << _preset.toStdString());
-        Print("preset_mkvpropedit: " << _preset_mkvmerge.toStdString());
-        log = QString("Preset: %1 -i <input file> %2 -y <output file>\n"
-                      "Preset mkvpropedit: %3\n")
-                .arg(_preset_0, _preset, _preset_mkvmerge);
-    }
-    else
-    if (!_flag_two_pass && !_flag_hdr) {
-        Print("preset: " << _preset.toStdString());
-        log = QString("Preset: %1 -i <input file> %2 -y <output file>\n")
-                .arg(_preset_0, _preset);
-    }
-    emit onEncodingLog(log);
     encode();
 }
 
-void Encoder::encode()   // Encode
+void Encoder::encode()
 {
-    Print("Encode ...");
-    QStringList arguments;
-    processEncoding->disconnect();
-    connect(processEncoding, SIGNAL(readyReadStandardOutput()), this, SLOT(progress_1()));
-    connect(processEncoding, SIGNAL(finished(int)), this, SLOT(completed(int)));
+    FFmpegJob job = _mux_mode ? m_muxJob : m_job;
+    QString mode;
+    if (_mux_mode) mode = tr("Muxing:");
+    else if (_flag_two_pass) {
+        mode = tr("1-st pass:");
+        job.video.pass = FFmpegJob::Pass::First;
+        job.format = "null";
+        job.output.clear();
+        job.inputs.resize(1);
+        auto &streams = job.streams;
+        streams.erase(std::remove_if(streams.begin(), streams.end(), [](const FFmpegJob::StreamMapping &stream) {
+            return stream.type != FFmpegJob::MediaType::Video;
+        }), streams.end());
+    } else mode = tr("Encoding:");
+    emit onEncodingMode(mode);
     emit onEncodingProgress(0, 0.0f);
-    if (_mux_mode) {
-        Print("Muxing mode ...");
-        _encoding_mode = tr("Muxing:");
-        emit onEncodingMode(_encoding_mode);
-        arguments << "-hide_banner" << "-i" << _temp_file << "-map" << "0:v:0?" << "-map" << "0:a?"
-                  << "-map" << "0:s?" << "-movflags" << "+write_colr"
-                  << "-c:v" << "copy" << "-c:a" << "copy" << _sub_mux_param.split(" ") << "-y" << _output_file;
-    } else {
-        if (*fr_count == 0) {
-            _message = tr("The file does not contain FPS information!\nSelect the correct input file!");
-            emit onEncodingInitError(_message);
-            return;
-        }
-        emit onEncodingStarted();
-
-        _loop_start = time(nullptr);
-        if (!_flag_two_pass && !_flag_hdr) {
-            Print("Encode non HDR...");
-            _encoding_mode = tr("Encoding:");
-            emit onEncodingMode(_encoding_mode);
-            arguments << _preset_0.split(" ") << "-i" << _input_file
-                      << _extAudioPaths
-                      << _extSubPaths
-                      << _preset.split(" ") << "-y" << _output_file;
-        }
-        else
-        if (!_flag_two_pass && _flag_hdr) {
-            Print("Encode HDR...");
-            _encoding_mode = tr("Encoding:");
-            emit onEncodingMode(_encoding_mode);
-            arguments << _preset_0.split(" ") << "-i" << _input_file
-                      << _extAudioPaths
-                      << _extSubPaths
-                      << _preset.split(" ") << "-y" << _temp_file;
-        }
-        else
-        if (_flag_two_pass) {
-            Print("Encode 1-st pass...");
-            _encoding_mode = tr("1-st pass:");
-            emit onEncodingMode(_encoding_mode);
-            arguments << _preset_0.split(" ") << "-y" << "-i" << _input_file
-                      << _extAudioPaths
-                      << _extSubPaths
-                      << _preset_pass1.split(" ");
-        }
-    }
-    //qDebug() << arguments;
-    processEncoding->start("ffmpeg", arguments);
-    if (!processEncoding->waitForStarted()) {
-        Print("cmd command not found!!!");
-        processEncoding->disconnect();
-        _message = tr("An unknown error occurred!\n Possible FFMPEG not installed.\n");
-        emit onEncodingInitError(_message);
+    if (!_mux_mode) emit onEncodingStarted();
+    try {
+        m_active = true;
+        m_worker->startJob(job, m_paused);
+    } catch (const std::exception &error) {
+        m_active = false;
+        emit onEncodingError(QString::fromUtf8(error.what()));
     }
 }
 
@@ -941,116 +593,69 @@ void Encoder::add_metadata() // Add metedata
 {
     Print("Add metadata ...");
     _mux_mode = true;
-    processEncoding->disconnect();
-    connect(processEncoding, SIGNAL(readyReadStandardOutput()), this, SLOT(progress_2()));
-    connect(processEncoding, SIGNAL(finished(int)), this, SLOT(encode()));
-    _encoding_mode = tr("Add data:");
-    emit onEncodingMode(_encoding_mode);
+    m_metadataProcess->disconnect();
+    connect(m_metadataProcess, SIGNAL(readyReadStandardOutput()), this, SLOT(metadataLog()));
+    connect(m_metadataProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this](int code, QProcess::ExitStatus status) {
+        if (m_stopping) { abort(); return; }
+        // MKVToolNix uses 1 for warnings and 2 for errors.
+        if (status == QProcess::NormalExit && code <= 1) encode();
+        else completed(code ? code : 1);
+    });
+    emit onEncodingMode(tr("Add data:"));
     emit onEncodingProgress(0, 0.0f);
     QStringList arguments;
-    arguments << "--edit" << "track:1" << _preset_mkvmerge.split(" ") << _temp_file;
-    processEncoding->start("mkvpropedit", arguments);
-    if (!processEncoding->waitForStarted()) {
+    arguments << "--edit" << "track:1" << m_metadataArguments << _temp_file;
+    m_metadataProcess->start("mkvpropedit", arguments);
+    if (!m_metadataProcess->waitForStarted()) {
         Print("cmd command not found!!!");
-        processEncoding->disconnect();
+        m_metadataProcess->disconnect();
         _message = tr("An unknown error occured!\n Possible mkvtoolnix not installed.\n");
-        emit onEncodingInitError(_message);
+        m_active = false;
+        emit onEncodingError(_message);
     }
 }
 
-void Encoder::progress_1()   // Progress
+void Encoder::metadataLog()   // Progress mkvpropedit
 {
-    QString line = QString(processEncoding->readAllStandardOutput());
-    const QString line_mod = line.replace("   ", " ").replace("  ", " ").replace("  ", " ").replace("= ", "=");
-    emit onEncodingLog(line_mod);
-    _error_message = line_mod;
-    const int pos_st = line_mod.indexOf("frame=");
-    if (pos_st == 0) {
-        QStringList data = line_mod.split(" ");
-        const QString frame_qstr = data[0].replace("frame=", "");
-        int frame = frame_qstr.toInt();
-        if (frame == 0)
-            frame = 1;
-        const time_t iter_start = time(nullptr);
-        const int timer = static_cast<int>(iter_start - _loop_start);
-        const float full_time = static_cast<float>(timer * (*fr_count)) / (frame);
-        float rem_time = full_time - static_cast<float>(timer);
-        if (rem_time < 0.0f)
-            rem_time = 0.0f;
-        if (rem_time > MAXIMUM_ALLOWED_TIME)
-            rem_time = MAXIMUM_ALLOWED_TIME;
-
-        float percent = static_cast<float>(frame * 100) / (*fr_count);
-        int percent_int = rnd(percent);
-        if (percent_int > 100)
-            percent_int = 100;
-        emit onEncodingProgress(percent_int, rem_time);
-    }
-}
-
-void Encoder::progress_2()   // Progress mkvpropedit
-{
-    const QString line = QString(processEncoding->readAllStandardOutput());
+    const QString line = QString(m_metadataProcess->readAllStandardOutput());
     emit onEncodingLog(line);
     _error_message = line;
-    const int pos_st = line.indexOf("Done.");
-    const int pos_nf = line.indexOf("Nothing to do.");
-    static bool lock = false;
-    if ((pos_st != -1) || (pos_nf != -1)) {
-        emit onEncodingProgress(100, 0.0f);
-        if (!lock) {
-            lock = true;
-            _loop_start = time(nullptr);
-        }
-    }
+
 }
 
-QProcess::ProcessState Encoder::getEncodingState()
+EncodingState Encoder::getEncodingState()
 {
-    return processEncoding->state();
+    return m_active ? EncodingState::Running : EncodingState::NotRunning;
 }
 
-void Encoder::pauseEncoding()
-{
-#ifdef Q_OS_WIN
-    _PROCESS_INFORMATION *pi = processEncoding->pid();
-    SuspendThread(pi->hThread);  // pause for Windows
-#else
-    kill(pid_t(processEncoding->processId()), SIGSTOP);  // pause for Unix
-#endif
-}
-
-void Encoder::resumeEncoding()
-{
-#ifdef Q_OS_WIN
-    _PROCESS_INFORMATION *pi = processEncoding->pid();
-    ResumeThread(pi->hThread);  // resume for Windows
-#else
-    kill(pid_t(processEncoding->processId()), SIGCONT); // resume for Unix
-#endif
-}
+void Encoder::pauseEncoding() { m_paused = true; m_worker->pause(); }
+void Encoder::resumeEncoding() { m_paused = false; m_worker->resume(); }
 
 void Encoder::stopEncoding()
 {
-    processEncoding->disconnect();
-    connect(processEncoding, SIGNAL(finished(int)), this, SLOT(abort()));
-    processEncoding->kill();
+    if (!m_active) return;
+    m_stopping = true;
+    m_worker->cancel();
+    if (m_metadataProcess->state() != QProcess::NotRunning) m_metadataProcess->kill();
 }
 
 void Encoder::killEncoding()
 {
-    if (processEncoding->state() == QProcess::Running)
-        processEncoding->kill();
+    stopEncoding();
+    m_worker->wait();
+    if (m_metadataProcess->state() != QProcess::NotRunning) m_metadataProcess->waitForFinished();
 }
 
 void Encoder::completed(int exit_code)
 {
-    processEncoding->disconnect();
+    m_metadataProcess->disconnect();
     if (exit_code == 0) {
         if (_mux_mode) {
             if (_flag_hdr)
                 QDir().remove(_temp_file);
             emit onEncodingProgress(100, 0.0f);
+            m_active = false;
             emit onEncodingCompleted();
         } else {
             if (!_flag_two_pass && _flag_hdr) {
@@ -1058,6 +663,7 @@ void Encoder::completed(int exit_code)
             } else
             if (!_flag_two_pass && !_flag_hdr) {
                 emit onEncodingProgress(100, 0.0f);
+                m_active = false;
                 emit onEncodingCompleted();
             } else
             if (_flag_two_pass) {
@@ -1068,14 +674,16 @@ void Encoder::completed(int exit_code)
     } else {
         if (_flag_hdr)
             QDir().remove(_temp_file);
+        m_active = false;
         emit onEncodingError(_error_message);
     }
 }
 
 void Encoder::abort()
 {
-    processEncoding->disconnect();
+    m_metadataProcess->disconnect();
     if (_flag_hdr)
         QDir().remove(_temp_file);
+    m_active = false;
     emit onEncodingAborted();
 }

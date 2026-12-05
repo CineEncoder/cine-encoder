@@ -15,16 +15,12 @@
 
 #include <QObject>
 #include <QProcess>
+#include <QTemporaryDir>
+#include <memory>
+#include "ffmpegworker.h"
 #include <QVector>
 #include "constants.h"
 
-
-#if defined (Q_OS_UNIX)
-    #include <unistd.h>
-    #include <signal.h>
-#elif defined(Q_OS_WIN64)
-    #include <windows.h>
-#endif
 
 using namespace Constants;
 
@@ -52,7 +48,7 @@ public:
                       int            *_fr_count,
                       int            streamCutting);
 
-    QProcess::ProcessState getEncodingState();
+    EncodingState getEncodingState();
     void pauseEncoding();
     void resumeEncoding();
     void stopEncoding();
@@ -73,31 +69,23 @@ private:
             _flag_hdr,
             _mux_mode;
 
-    int     *fr_count;
+    FFmpegJob m_job;
+    FFmpegJob m_muxJob;
+    QStringList m_metadataArguments;
+    QString _temp_file, _message, _error_message;
 
-    time_t  _loop_start;
-
-    QStringList _extAudioPaths,
-                _extSubPaths;
-    QString _temp_file,
-            _input_file,
-            _output_file,
-            _preset_0,
-            _preset_pass1,
-            _preset,
-            _preset_mkvmerge,
-            _sub_mux_param,
-            _message,
-            _error_message,
-            _encoding_mode;
-
-    QProcess *processEncoding;
+    // MKVToolNix remains a separate metadata editor. FFmpeg runs in-process.
+    QProcess *m_metadataProcess;
+    FFmpegWorker *m_worker;
+    std::unique_ptr<QTemporaryDir> m_passDirectory;
+    bool m_active = false;
+    bool m_stopping = false;
+    bool m_paused = false;
 
 private slots:
     void encode();
     void add_metadata();
-    void progress_1();
-    void progress_2();
+    void metadataLog();
     void completed(int);
     void abort();
 };

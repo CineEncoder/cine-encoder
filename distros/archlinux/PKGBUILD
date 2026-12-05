@@ -9,8 +9,9 @@ url="https://github.com/CineEncoder/cine-encoder.git"
 license=('GPL3')
 depends=('gcc' 'qt5-base>=5.15' 'qt5-multimedia>=5.15' 'qt5-svg>=5.15'
   'qt5-x11extras>=5.15' 'libmediainfo>=20.03' 'libxext'
-  'ffmpeg>=4.2' 'mkvtoolnix-cli>=49.0' 'intel-media-driver>=22.2'
+  'ffmpeg>=5.1' 'mkvtoolnix-cli>=49.0' 'intel-media-driver>=22.2'
   'libva-intel-driver>=2.4')
+makedepends=('pkgconf')
 source=("https://github.com/CineEncoder/cine-encoder/archive/3.5.5.tar.gz")
 md5sums=('')
 

@@ -45,6 +45,8 @@ SOURCES += \
     basedialog.cpp \
     encoder.cpp \
     encoderstream.cpp \
+    ffmpegjob.cpp \
+    ffmpegworker.cpp \
     helper.cpp \
     main.cpp \
     mainwindow.cpp \
@@ -66,6 +68,8 @@ HEADERS += \
     constants.h \
     encoder.h \
     encoderstream.h \
+    ffmpegworker.h \
+    ffmpegjob.h \
     helper.h \
     mainwindow.h \
     message.h \
@@ -127,6 +131,28 @@ RESOURCES += \
 
 
 # LIBS
+isEmpty(FFMPEG_ROOT): FFMPEG_ROOT = $$(FFMPEG_ROOT)
+isEmpty(FFMPEG_ROOT):exists($$PWD/../builddir/nvenc-compat/install/lib/pkgconfig/libavcodec.pc) {
+    FFMPEG_ROOT = $$clean_path($$PWD/../builddir/nvenc-compat/install)
+}
+unix {
+    !isEmpty(FFMPEG_ROOT) {
+        PKG_CONFIG = env PKG_CONFIG_PATH=$$shell_quote($$FFMPEG_ROOT/lib/pkgconfig:$$(PKG_CONFIG_PATH)) pkg-config
+        QMAKE_RPATHDIR += $$FFMPEG_ROOT/lib
+        message(Using FFmpeg from $$FFMPEG_ROOT)
+    }
+    CONFIG += link_pkgconfig
+    PKGCONFIG += libavcodec libavformat libavutil libavfilter libswscale libswresample
+}
+win32 {
+    # Point FFMPEG_ROOT to an FFmpeg 5.1+ shared development build.
+    !isEmpty(FFMPEG_ROOT) {
+        INCLUDEPATH += $$FFMPEG_ROOT/include
+        LIBS += -L$$FFMPEG_ROOT/lib
+    }
+    LIBS += -lavcodec -lavformat -lavutil -lavfilter -lswscale -lswresample
+}
+
 unix:!macx {
     QT += x11extras
     CONFIG += link_pkgconfig

@@ -9,7 +9,14 @@ Build-Depends:	gcc,
                 libqt5svg5-dev,
                 libqt5x11extras5-dev,
                 libmediainfo-dev,
-                libxext-dev
+                libxext-dev,
+                pkg-config,
+                libavcodec-dev (>= 7:5.1),
+                libavformat-dev (>= 7:5.1),
+                libavutil-dev (>= 7:5.1),
+                libavfilter-dev (>= 7:5.1),
+                libswscale-dev (>= 7:5.1),
+                libswresample-dev (>= 7:5.1)
 Standards-Version: 4.5.0
 Homepage: https://github.com/CineEncoder/cine-encoder
 
@@ -17,7 +24,6 @@ Package: cine-encoder
 Architecture: any
 Depends:	${misc:Depends},
             ${shlibs:Depends},
-            ffmpeg,
             mkvtoolnix,
             i965-va-driver
 Description: Cine Encoder 2023 ver 3.5

@@ -18,7 +18,6 @@
 #include <QTreeWidgetItem>
 #include <QFileSystemModel>
 #include <QPixmap>
-#include <QProcess>
 #include <QSplitter>
 #include <QLabel>
 #include <QTimer>
@@ -152,9 +151,6 @@ private:
                 *m_pFilesItemMenu,
                 *m_pSectionMenu,
                 *m_pPresetMenu;
-
-    // ============= Processes =============
-    QProcess    *m_pProcessThumbCreation;
 
     // ============= Timers =============
     QTimer      *m_pTimer,

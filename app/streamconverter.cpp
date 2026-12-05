@@ -72,7 +72,7 @@ StreamConverter::StreamConverter(QWidget *parent,
         onStart();
     });
     connect(ui->buttonPause, &QPushButton::clicked, this, [this]() {
-        if (m_pEncoder->getEncodingState() == QProcess::NotRunning)
+        if (m_pEncoder->getEncodingState() == EncodingState::NotRunning)
             return;
         switch (m_status_pause_btn) {
         case EncodingStatus::PAUSE: {
@@ -133,7 +133,7 @@ StreamConverter::~StreamConverter()
 
 void StreamConverter::onCloseWindow()
 {
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning) {
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning) {
         if (!showDialogMessage(tr("Stop encoding?"))) {
             return;
         }
@@ -385,7 +385,7 @@ void StreamConverter::onStart()
 void StreamConverter::onStop()
 {
     Print("Call Stop ...");
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning) {
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning) {
         bool confirm = showDialogMessage(tr("Stop encoding?"));
         if (confirm)
             m_pEncoder->stopEncoding();
@@ -448,13 +448,13 @@ void StreamConverter::onEncodingError(const QString &error_message, bool popup)
 
 void StreamConverter::pause()
 {
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning)
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning)
         m_pEncoder->pauseEncoding();
 }
 
 void StreamConverter::resume()
 {
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning)
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning)
         m_pEncoder->resumeEncoding();
 }
 

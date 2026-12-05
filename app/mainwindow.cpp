@@ -117,7 +117,6 @@ namespace MainWindowPrivate
 MainWindow::MainWindow(QWidget *parent):
     BaseWindow(parent),
     ui(new Ui::Widget),
-    m_pProcessThumbCreation(nullptr),
     m_openDir(DEFAULTPATH),
     m_theme(Theme::LIGHT),
     m_batch_mode(false),
@@ -265,12 +264,8 @@ void MainWindow::closeEvent(QCloseEvent *event) // Show prompt when close app
 {
     event->ignore();
     if (showDialogMessage(tr("Quit program?"))) {
-        if (m_pEncoder->getEncodingState() != QProcess::NotRunning)
+        if (m_pEncoder->getEncodingState() != EncodingState::NotRunning)
             m_pEncoder->killEncoding();
-        if (m_pProcessThumbCreation) {
-            if (m_pProcessThumbCreation->state() != QProcess::NotRunning)
-                m_pProcessThumbCreation->kill();
-        }
         QFile prs_file(PRESETFILE);
         if (prs_file.open(QIODevice::WriteOnly)) {
             QDataStream out(&prs_file);
@@ -1542,13 +1537,6 @@ void MainWindow::onEncodingCompleted()
     } else {
         onTaskCompleted();
     }
-    QList<QString> tempFiles = {
-        "/ffmpeg2pass-0.log", "/ffmpeg2pass-0.log.mbtree",
-        "/x265_2pass.log.temp", "/x265_2pass.log.cutree.temp",
-        "/x265_2pass.log", "/x265_2pass.log.cutree"
-    };
-    foreach (auto &file, tempFiles)
-        QDir().remove(QDir::homePath() + file);
 }
 
 void MainWindow::onEncodingAborted()
@@ -1582,7 +1570,7 @@ void MainWindow::pause()    // Pause encoding
 {
     if (m_protectFlag)
         m_pTimer->stop();
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning) {
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning) {
         setStatus(tr("Pause"));
         m_pAnimation->stop();
         m_pEncoder->pauseEncoding();
@@ -1593,7 +1581,7 @@ void MainWindow::resume()   // Resume encoding
 {
     if (m_protectFlag)
         m_pTimer->start();
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning) {
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning) {
         setStatus(tr("Encoding"));
         m_pAnimation->start();
         m_pEncoder->resumeEncoding();
@@ -1718,7 +1706,7 @@ void MainWindow::onStart()  // Encode button
 void MainWindow::onStop()    // Stop
 {
     Print("Call Stop ...");
-    if (m_pEncoder->getEncodingState() != QProcess::NotRunning) {
+    if (m_pEncoder->getEncodingState() != EncodingState::NotRunning) {
         bool confirm = showDialogMessage(tr("Stop encoding?"));
         if (confirm)
             m_pEncoder->stopEncoding();
@@ -2038,25 +2026,16 @@ QString MainWindow::setThumbnail(QString curFilename,
                              const int quality,
                              const int destination)
 {
-    QString qualityParam("-vf scale=480:-1 -compression_level 10 -pred mixed "
-                         "-pix_fmt rgb24 -sws_flags +accurate_rnd+full_chroma_int");
-    if (quality == PreviewRes::RES_LOW)
-        qualityParam = QString("-vf scale=144:-1,format=pal8,dctdnoiz=4.5");
     const QString time_qstr = QString::number(time, 'f', 3);
     const QString tmb_name = curFilename.replace(".", "_").replace(" ", "_") + time_qstr;
     QString tmb_file = THUMBNAILPATH + QString("/%1.png").arg(tmb_name);
     QFile tmb(tmb_file);
     if (!tmb.exists()) {
-        QString inpParam("-hide_banner -probesize 100M -analyzeduration 50M");
-        if (destination == PreviewDest::PREVIEW)
-            inpParam += " -skip_frame nokey";
-        QStringList cmd;
-        cmd << inpParam.split(" ") << "-ss" << time_qstr << "-i" << m_input_file
-            << qualityParam.split(" ") << "-vframes" << "1" << "-y" << tmb_file;
-        m_pProcessThumbCreation = new QProcess(this);
-        m_pProcessThumbCreation->start("ffmpeg", cmd);
-        m_pProcessThumbCreation->waitForFinished();
-        delete m_pProcessThumbCreation, m_pProcessThumbCreation = nullptr;
+        QString error;
+        if (!FFmpegWorker::thumbnail(m_input_file, tmb_file, time,
+                                     quality == PreviewRes::RES_LOW ? 144 : 480,
+                                     destination == PreviewDest::PREVIEW, &error))
+            addReport(error, ReportLog::Icon::Warning);
     }
     if (!tmb.exists())
         tmb_file = ":/resources/images/no_preview.png";

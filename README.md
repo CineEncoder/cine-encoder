@@ -1,6 +1,6 @@
 # Cine Encoder
 
-Cine Encoder is an application, uses the FFmpeg, MKVToolNix and MediaInfo utilities, that allows to convert media files while preserving HDR metadata. Supported hardware encoding NVENC and Intel QSV (for Windows and experimental for Linux). The following encoding modes are implemented: H265, H264, VP9, MPEG-2, XDCAM, XAVC, DNxHR, ProRes.
+Cine Encoder is an application, uses the FFmpeg libraries, MKVToolNix and MediaInfo, that allows to convert media files while preserving HDR metadata. Supported hardware encoding NVENC and Intel QSV (for Windows and experimental for Linux). The following encoding modes are implemented: H265, H264, VP9, MPEG-2, XDCAM, XAVC, DNxHR, ProRes.
 
 ![View](./images/View_1.png)
 
@@ -30,7 +30,14 @@ Make sure that the NVIDIA drivers are installed in accordance with the following
 
 *ver - current version
 
-### Buid instruction for Linux
+### Build instructions for Linux
+
+Current source builds require Qt 5.15 and FFmpeg **5.1 or newer**, including
+headers and shared libraries for `libavcodec`, `libavformat`, `libavutil`,
+`libavfilter`, `libswscale`, and `libswresample`. The FFmpeg executable is no
+longer used. MKVToolNix (`mkvpropedit`) is still required for editing HDR metadata.
+Older distribution releases listed above may need newer development packages.
+
 Install dependencies:
 
 ##### - Arch Linux / Manjaro Linux:
@@ -42,7 +49,8 @@ Install dependencies:
     libmediainfo
     libxext
 
-    ffmpeg
+    pkgconf
+    ffmpeg >= 5.1
     mkvtoolnix-cli
     intel-media-driver
     libva-intel-driver
@@ -57,7 +65,13 @@ Install dependencies:
     libmediainfo-dev
     libxext-dev
 
-    ffmpeg
+    pkg-config
+    libavcodec-dev
+    libavformat-dev
+    libavutil-dev
+    libavfilter-dev
+    libswscale-dev
+    libswresample-dev
     mkvtoolnix
     i965-va-driver
 
@@ -70,7 +84,8 @@ Install dependencies:
     libmediainfo-devel
     libXext-devel
 
-    ffmpeg
+    pkgconf-pkg-config
+    ffmpeg-devel >= 5.1
     mkvtoolnix
     intel-media-driver
     libva-intel-driver
@@ -92,7 +107,11 @@ Run:
 ./cine_encoder -platform xcb
 ```
 
-### Buid instruction for Windows
+### Build instructions for Windows
+
+Use an FFmpeg 5.1+ shared development build for the same architecture and
+compiler as Qt. Set `FFMPEG_ROOT` to its directory containing `include` and
+`lib`, then package its runtime DLLs and their dependencies beside the application.
 
 ```sh
 mkdir build
@@ -109,7 +128,13 @@ Install dependencies to builddir folder:
     plugins/audio/qtaudio_windows.dll
     plugins/mediaservice/qtmedia_audioengine.dll
     styles/qwindowsvistastyle.dll
-    ffmpeg.exe
+    avcodec-*.dll
+    avformat-*.dll
+    avutil-*.dll
+    avfilter-*.dll
+    swscale-*.dll
+    swresample-*.dll
+    (plus their dependent DLLs from the same FFmpeg shared build)
     libgcc_s_seh-1.dll
     libstdc++-6.dll
     libwinpthread-1.dll
@@ -131,6 +156,19 @@ cd builddir
 <path_to_qmake>/qmake.exe ../app/cine_encoder.pro -spec win32-g++ "CONFIG+=qtquickcompiler"
 <path_to_make>/mingw32-make.exe
 ```
+
+### CMake and integration tests
+
+```sh
+cmake -S . -B builddir/libav -DCMAKE_BUILD_TYPE=Release
+cmake --build builddir/libav --parallel
+ctest --test-dir builddir/libav --output-on-failure
+```
+
+Tests use Qt Test and generate their own raw media fixtures; they do not call
+`ffmpeg` or `ffprobe`. Set `-DBUILD_TESTING=OFF` for a build without Qt Test.
+See [the media backend notes](docs/ffmpeg-backend.md) for architecture and
+hardware requirements.
 
 ### Tracking the development of the project
 

@@ -4,6 +4,8 @@
 #include <QObject>
 #include <QMap>
 #include "constants.h"
+#include "ffmpegjob.h"
+#include <stdexcept>
 
 using namespace Constants;
 
@@ -105,57 +107,61 @@ public:
         {tr("SVT-AV1 4:2:0 10 bit"),              tr("YUV, 4:2:0, 10 bit"), "HDR: "}
     };
 
-    /*********************************** Intel QSV presets ************************************/
-    const QString intelQSV_filter = "hwmap=derive_device=qsv,format=qsv";
-    const QString vaapi_filter = "format=nv12|vaapi,hwupload";
-#if defined (Q_OS_WIN64)
-    const QString intelQSVhwaccel = " -hwaccel dxva2 -hwaccel_output_format dxva2_vld";
-    const QString vaapiHwaccel = " -hwaccel dxva2 -hwaccel_output_format dxva2_vld";
-#elif defined (Q_OS_UNIX)
-    const QString intelQSVhwaccel = " -hwaccel vaapi -hwaccel_output_format vaapi";
-    const QString vaapiHwaccel = " -hwaccel vaapi -hwaccel_output_format vaapi";
-#endif
+    struct CodecParams {
+        FFmpegJob::StreamOptions video;
+        bool hdr;
+        FFmpegJob::Options muxOptions;
+        FFmpegJob::Options metadata;
+        bool creationTime;
+        CodecParams(const FFmpegJob::StreamOptions &video, bool hdr,
+                    const FFmpegJob::Options &muxOptions = {},
+                    const FFmpegJob::Options &metadata = {}, bool creationTime = false)
+            : video(video), hdr(hdr), muxOptions(muxOptions), metadata(metadata), creationTime(creationTime) {}
+    };
 
-    /************************************* XDCAM presets **************************************/
-    const QString xdcam_preset = "-pix_fmt yuv422p -c:v mpeg2video -profile:v 0 -flags ilme -top 1 "
-                                 "-metadata creation_time=now -vtag xd5c -timecode 01:00:00:00 ";
+    static FFmpegJob::StreamOptions xdcamSettings() {
+        FFmpegJob::StreamOptions video("mpeg2video", "yuv422p", {{"profile", "0"}, {"flags", "ilme"}});
+        video.codecTag = "xd5c";
+        video.fieldOrder = FFmpegJob::FieldOrder::TopFirst;
+        return video;
+    }
 
-    /************************************* XAVC presets **************************************/
-    const QString xavc_preset = "-pix_fmt yuv422p -c:v libx264 -me_method tesa -subq 9 -partitions all -direct-pred auto "
-                                "-psy 0 -g 0 -keyint_min 0 -x264opts filler -x264opts force-cfr -tune fastdecode ";
-
-    const QString arr_params[NUMBER_PRESETS][4] = {
-        {"-pix_fmt yuv420p12le -c:v libx265 -profile:v main12 ",        "",                     "1", ""},
-        {"-pix_fmt yuv420p10le -c:v libx265 -profile:v main10 ",        "",                     "1", ""},
-        {"-pix_fmt yuv420p -c:v libx265 -profile:v main ",              "",                     "0", ""},
-        {"-pix_fmt yuv420p -c:v libx264 -profile:v high ",              "",                     "0", ""},
-        {"-pix_fmt yuv420p10le -c:v libvpx-vp9 -speed 4 -profile:v 2 ", "",                     "1", ""},
-        {"-pix_fmt yuv420p -c:v libvpx-vp9 -speed 4 ",                  "",                     "0", ""},
-        {"-c:v hevc_qsv -profile:v main10 ",                            intelQSVhwaccel,   "1", intelQSV_filter},
-        {"-pix_fmt qsv -c:v hevc_qsv -profile:v main ",                 intelQSVhwaccel,   "0", intelQSV_filter},
-        {"-pix_fmt qsv -c:v h264_qsv -profile:v high ",                 intelQSVhwaccel,   "0", intelQSV_filter},
-        {"-c:v vp9_qsv -profile:v 2 ",                                  intelQSVhwaccel,   "1", intelQSV_filter},
-        {"-pix_fmt qsv -c:v vp9_qsv ",                                  intelQSVhwaccel,   "0", intelQSV_filter},
-        {"-pix_fmt qsv -c:v mpeg2_qsv -profile:v high ",                intelQSVhwaccel,   "0", intelQSV_filter},
-        {"-c:v h264_vaapi -profile:v high ",                            vaapiHwaccel,      "0", vaapi_filter}, // Intel VAAPI h264
-        {"-pix_fmt p010le -c:v hevc_nvenc -profile:v main10 ",          " -hwaccel cuda",       "1", ""},
-        {"-pix_fmt yuv420p -c:v hevc_nvenc -profile:v main ",           " -hwaccel cuda",       "0", ""},
-        {"-pix_fmt yuv420p -c:v h264_nvenc -profile:v high ",           " -hwaccel cuda",       "0", ""},
-        {"-pix_fmt yuv422p10le -c:v prores_ks -profile:v 0 ",           "",                     "1", ""},
-        {"-pix_fmt yuv422p10le -c:v prores_ks -profile:v 1 ",           "",                     "1", ""},
-        {"-pix_fmt yuv422p10le -c:v prores_ks -profile:v 2 ",           "",                     "1", ""},
-        {"-pix_fmt yuv422p10le -c:v prores_ks -profile:v 3 ",           "",                     "1", ""},
-        {"-pix_fmt yuv444p10le -c:v prores_ks -profile:v 4 ",           "",                     "1", ""},
-        {"-pix_fmt yuv444p10le -c:v prores_ks -profile:v 5 ",           "",                     "1", ""},
-        {"-pix_fmt yuv422p -c:v dnxhd -profile:v dnxhr_lb ",            "",                     "0", ""},
-        {"-pix_fmt yuv422p -c:v dnxhd -profile:v dnxhr_sq ",            "",                     "0", ""},
-        {"-pix_fmt yuv422p -c:v dnxhd -profile:v dnxhr_hq ",            "",                     "0", ""},
-        {"-pix_fmt yuv422p10le -c:v dnxhd -profile:v dnxhr_hqx ",       "",                     "1", ""},
-        {"-pix_fmt yuv444p10le -c:v dnxhd -profile:v dnxhr_444 ",       "",                     "1", ""},
-        {xdcam_preset,                                                  "",                     "0", ""},
-        {xavc_preset,                                                   " -guess_layout_max 0", "0", ""},
-        {"-movflags +write_colr -c:v copy ",                            "",                     "1", ""},
-        {"-pix_fmt yuv420p10le -c:v libsvtav1 ",                        "",                     "1", ""}
+    using VideoSettings = FFmpegJob::StreamOptions;
+    const CodecParams arr_params[NUMBER_PRESETS] = {
+        {VideoSettings("libx265", "yuv420p12le", {{"profile", "main12"}}), true},
+        {VideoSettings("libx265", "yuv420p10le", {{"profile", "main10"}}), true},
+        {VideoSettings("libx265", "yuv420p", {{"profile", "main"}}), false},
+        {VideoSettings("libx264", "yuv420p", {{"profile", "high"}}), false},
+        {VideoSettings("libvpx-vp9", "yuv420p10le", {{"speed", "4"}, {"profile", "2"}}), true},
+        {VideoSettings("libvpx-vp9", "yuv420p", {{"speed", "4"}}), false},
+        {VideoSettings("hevc_qsv", "", {{"profile", "main10"}}), true},
+        {VideoSettings("hevc_qsv", "", {{"profile", "main"}}), false},
+        {VideoSettings("h264_qsv", "", {{"profile", "high"}}), false},
+        {VideoSettings("vp9_qsv", "", {{"profile", "2"}}), true},
+        {VideoSettings("vp9_qsv", "", {}), false},
+        {VideoSettings("mpeg2_qsv", "", {{"profile", "high"}}), false},
+        {VideoSettings("h264_vaapi", "", {{"profile", "high"}}), false},
+        {VideoSettings("hevc_nvenc", "p010le", {{"profile", "main10"}}), true},
+        {VideoSettings("hevc_nvenc", "yuv420p", {{"profile", "main"}}), false},
+        {VideoSettings("h264_nvenc", "yuv420p", {{"profile", "high"}}), false},
+        {VideoSettings("prores_ks", "yuv422p10le", {{"profile", "0"}}), true},
+        {VideoSettings("prores_ks", "yuv422p10le", {{"profile", "1"}}), true},
+        {VideoSettings("prores_ks", "yuv422p10le", {{"profile", "2"}}), true},
+        {VideoSettings("prores_ks", "yuv422p10le", {{"profile", "3"}}), true},
+        {VideoSettings("prores_ks", "yuv444p10le", {{"profile", "4"}}), true},
+        {VideoSettings("prores_ks", "yuv444p10le", {{"profile", "5"}}), true},
+        {VideoSettings("dnxhd", "yuv422p", {{"profile", "dnxhr_lb"}}), false},
+        {VideoSettings("dnxhd", "yuv422p", {{"profile", "dnxhr_sq"}}), false},
+        {VideoSettings("dnxhd", "yuv422p", {{"profile", "dnxhr_hq"}}), false},
+        {VideoSettings("dnxhd", "yuv422p10le", {{"profile", "dnxhr_hqx"}}), true},
+        {VideoSettings("dnxhd", "yuv444p10le", {{"profile", "dnxhr_444"}}), true},
+        {xdcamSettings(), false, {}, {{"timecode", "01:00:00:00"}}, true},
+        {VideoSettings("libx264", "yuv422p", {
+            {"me_method", "tesa"}, {"subq", "9"}, {"partitions", "all"}, {"direct-pred", "auto"},
+            {"psy", "0"}, {"g", "0"}, {"keyint_min", "0"}, {"x264opts", "filler:force-cfr"},
+            {"tune", "fastdecode"}}), false},
+        {VideoSettings(), true, {{"movflags", "+write_colr"}}},
+        {VideoSettings("libsvtav1", "yuv420p10le"), true}
     };
 
     const QString arr_mode[NUMBER_PRESETS][5] = {
@@ -391,6 +397,36 @@ public:
         "Source", "SubRip", "WebVTT", "SubStation Alpha",
         "Advanced SSA", "Timed Text", "MOV text"
     };
+
+    FFmpegJob::StreamOptions audioSettings(const QString &name, int bitrate,
+                                           int sampling, int channels) const {
+        FFmpegJob::StreamOptions audio;
+        QString codec;
+        int bitrateRow = -1;
+        if (name == "AAC" || name == "Advanced Audio Coding") { codec = "aac"; bitrateRow = 0; }
+        else if (name == "AC3" || name == "Dolby Digital") { codec = "ac3"; bitrateRow = 1; }
+        else if (name == "DTS" || name == "Dolby TrueHD") { codec = "dca"; bitrateRow = 2; }
+        else if (name == "Vorbis") { codec = "libvorbis"; bitrateRow = 3; }
+        else if (name == "Opus") { codec = "libopus"; bitrateRow = 4; }
+        else if (name == "PCM 16 bit" || name == "Pulse Code Modulation 16 bit") codec = "pcm_s16le";
+        else if (name == "PCM 24 bit" || name == "Pulse Code Modulation 24 bit") codec = "pcm_s24le";
+        else if (name == "PCM 32 bit" || name == "Pulse Code Modulation 32 bit") codec = "pcm_s32le";
+        else if (name != "Source" && name != tr("Source"))
+            throw std::runtime_error("Unknown audio codec selection");
+        if (!codec.isEmpty()) audio = FFmpegJob::StreamOptions(codec);
+        if (bitrateRow >= 0) audio.options["b"] = arr_bitrate[bitrateRow][bitrate];
+        if (codec == "dca") audio.options["strict"] = "experimental";
+        if (arr_sampling[sampling] != "Source")
+            audio.filter = QString("aresample=%1:resampler=soxr").arg(arr_sampling[sampling]);
+        if (arr_channels[channels] != "Source") audio.channels = arr_channels[channels].toInt();
+        return audio;
+    }
+
+    FFmpegJob::StreamOptions subtitleSettings(int index) const {
+        const QString codecs[] = {"", "srt", "webvtt", "ass", "ass", "ttml", "mov_text"};
+        if (index < 0 || index >= 7) throw std::runtime_error("Unknown subtitle codec selection");
+        return index == 0 ? FFmpegJob::StreamOptions() : FFmpegJob::StreamOptions(codecs[index]);
+    }
 
     /** Get Current **/
 
