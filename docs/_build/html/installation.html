@@ -1,21 +1,19 @@
 
+<!DOCTYPE html>
 
-<!doctype html>
-
-<html>
+<html lang="en" data-content_root="./">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Installation &#8212; Cine Encoder  documentation</title>
-    <link rel="stylesheet" href="_static/bizstyle.css" type="text/css" />
-    <link rel="stylesheet" href="_static/pygments.css" type="text/css" />
-    <link rel="stylesheet" href="_static/theme_overrides.css" type="text/css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Installation &#8212; Cine Encoder 5.0.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="_static/bizstyle.css?v=5283bb3d" />
+    <link rel="stylesheet" type="text/css" href="_static/theme_overrides.css?v=3d9a1f96" />
     
-    <script id="documentation_options" data-url_root="./" src="_static/documentation_options.js"></script>
-    <script src="_static/jquery.js"></script>
-    <script src="_static/underscore.js"></script>
-    <script src="_static/doctools.js"></script>
-    <script src="_static/language_data.js"></script>
+    <script src="_static/documentation_options.js?v=ce74c6a2"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/bizstyle.js"></script>
     <link rel="author" title="About these documents" href="about.html" />
     <link rel="index" title="Index" href="genindex.html" />
@@ -27,7 +25,7 @@
     <script src="_static/css3-mediaqueries.js"></script>
     <![endif]-->
   </head><body>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -39,7 +37,7 @@
         <li class="right" >
           <a href="download.html" title="Download"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">Cine Encoder  documentation</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">Cine Encoder 5.0.0 documentation</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Installation</a></li> 
       </ul>
     </div>  
@@ -49,49 +47,61 @@
         <div class="bodywrapper">
           <div class="body" role="main">
             
-  <div class="section" id="installation">
-<h1>Installation<a class="headerlink" href="#installation" title="Permalink to this headline">¶</a></h1>
-<p>Supported operating system: Linux x86_64</p>
-<p>Make sure that the NVIDIA drivers are installed in accordance with the following requirements: <a class="reference external" href="https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/index.html">Using FFMPEG with NVIDIA.</a></p>
-<ul class="simple">
-<li><p>Arch Linux / Manjaro Linux:</p>
-<ul>
-<li><p>install <a class="reference external" href="https://aur.archlinux.org/packages/cine-encoder/">AUR package</a> or cine-encoder-(ver)-arch_linux_x86_64.pkg.tar.xz file from <a class="reference external" href="https://github.com/CineEncoder/cine-encoder/releases">release</a></p></li>
-</ul>
-</li>
-<li><p>Debian 10.6 / Ubuntu 20.04 / Linux Mint 20:</p>
-<ul>
-<li><p>install file cine-encoder_(ver)_amd64.deb from <a class="reference external" href="https://github.com/CineEncoder/cine-encoder/releases">release</a></p></li>
-</ul>
-</li>
-<li><p>Fedora 32:</p>
-<ul>
-<li><p>to satisfy ffmpeg dependency Fedora users have to use <a class="reference external" href="https://rpmfusion.org/">rpmfusion</a></p></li>
-<li><p>install file cine-encoder-(ver).fedora32.x86_64.rpm from <a class="reference external" href="https://github.com/CineEncoder/cine-encoder/releases">release</a></p></li>
-</ul>
-</li>
-<li><p>CentOS 7.8:</p>
-<ul>
-<li><p>install ffmpeg</p></li>
-<li><p>install file cine-encoder-(ver).centos7.x86_64.rpm from <a class="reference external" href="https://github.com/CineEncoder/cine-encoder/releases">release</a></p></li>
-</ul>
-</li>
-</ul>
-</div>
+  <section id="installation">
+<h1>Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h1>
+<section id="windows">
+<h2>Windows<a class="headerlink" href="#windows" title="Link to this heading">¶</a></h2>
+<p>Use the WinUI installer on Windows 10 version 1809 (build 17763) or later,
+including Windows 11. For an unpackaged build, keep the entire Release
+directory together and run <code class="docutils literal notranslate"><span class="pre">CineEncoder.exe</span></code>. The target system needs the
+matching Microsoft Visual C++ Redistributable.</p>
+</section>
+<section id="linux">
+<h2>Linux<a class="headerlink" href="#linux" title="Link to this heading">¶</a></h2>
+<p>Install the distribution package if one is available for your system. The
+GTK frontend uses GTK 3.22+, FFmpeg 5.1+ shared libraries and GStreamer 1.10+
+with playback plugins. Distribution recipes and the desktop entry are under
+<code class="docutils literal notranslate"><span class="pre">packaging/linux/</span></code>. To install a local build, follow <a class="reference internal" href="build.html"><span class="doc">Build from source</span></a> and run
+<code class="docutils literal notranslate"><span class="pre">cmake</span> <span class="pre">--install</span> <span class="pre">builddir/gtk</span></code> with permission to write to the install prefix.</p>
+</section>
+<section id="macos">
+<h2>macOS<a class="headerlink" href="#macos" title="Link to this heading">¶</a></h2>
+<p>The AppKit bundle targets macOS Monterey (12.0) and later. The standalone
+installer places <code class="docutils literal notranslate"><span class="pre">CineEncoder.app</span></code> in <code class="docutils literal notranslate"><span class="pre">/Applications</span></code>. A local development
+build uses the FFmpeg libraries from its build environment. Both the app and
+its libraries must support the target macOS version and architecture.</p>
+</section>
+</section>
 
 
             <div class="clearer"></div>
           </div>
         </div>
       </div>
-      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
         <div class="sphinxsidebarwrapper">
-  <h4>Previous topic</h4>
-  <p class="topless"><a href="download.html"
-                        title="previous chapter">Download</a></p>
-  <h4>Next topic</h4>
-  <p class="topless"><a href="build.html"
-                        title="next chapter">Build from source</a></p>
+  <div>
+    <h3><a href="index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Installation</a><ul>
+<li><a class="reference internal" href="#windows">Windows</a></li>
+<li><a class="reference internal" href="#linux">Linux</a></li>
+<li><a class="reference internal" href="#macos">macOS</a></li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="download.html"
+                          title="previous chapter">Download</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="build.html"
+                          title="next chapter">Build from source</a></p>
+  </div>
   <div role="note" aria-label="source link">
     <h3>This Page</h3>
     <ul class="this-page-menu">
@@ -99,21 +109,21 @@
             rel="nofollow">Show Source</a></li>
     </ul>
    </div>
-<div id="searchbox" style="display: none" role="search">
+<search id="searchbox" style="display: none" role="search">
   <h3 id="searchlabel">Quick search</h3>
     <div class="searchformwrapper">
     <form class="search" action="search.html" method="get">
-      <input type="text" name="q" aria-labelledby="searchlabel" />
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
       <input type="submit" value="Go" />
     </form>
     </div>
-</div>
-<script>$('#searchbox').show(0);</script>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
         </div>
       </div>
       <div class="clearer"></div>
     </div>
-    <div class="related" role="navigation" aria-label="related navigation">
+    <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
       <ul>
         <li class="right" style="margin-right: 10px">
@@ -125,13 +135,13 @@
         <li class="right" >
           <a href="download.html" title="Download"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="index.html">Cine Encoder  documentation</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="index.html">Cine Encoder 5.0.0 documentation</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Installation</a></li> 
       </ul>
     </div>
     <div class="footer" role="contentinfo">
-        &#169; Copyright 2020, Oleg Kozhukharenko.
-      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 3.2.1.
+    &#169; Copyright 2020-2026, Oleg Kozhukharenko.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.1.3.
     </div>
   </body>
 </html>

@@ -1,0 +1,2 @@
+# Preserve the upstream formatting of bundled libraries.
+app/third_party/**

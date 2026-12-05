@@ -1,98 +1,197 @@
 cmake_minimum_required(VERSION 3.16)
-project(cine_encoder VERSION 3.5.5 LANGUAGES C CXX)
-
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
-
-# Set up AUTOMOC and some sensible defaults for runtime execution
-# When using Qt 6.3, you can replace the code block below with
-# qt_standard_project_setup()
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+endif()
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/app/about.h" _cine_version
+    REGEX "^#define CINE_ENCODER_VERSION ")
+string(REGEX REPLACE ".*\"([0-9.]+)\"$" "\\1" _cine_version "${_cine_version}")
+project(cine_encoder VERSION "${_cine_version}" LANGUAGES C CXX)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" CINE_ENCODER_LICENSE_TEXT)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+configure_file(app/resources/license_text.h.in
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/license_text.h" @ONLY)
+include_directories("${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
 include(GNUInstallDirs)
-set(CMAKE_AUTOUIC ON)
+include(CTest)
+find_package(Threads REQUIRED)
 
-find_package(QT NAMES Qt5 REQUIRED COMPONENTS Core)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Gui Multimedia Svg)
-find_package(Qt${QT_VERSION_MAJOR} OPTIONAL_COMPONENTS Widgets X11Extras)
-
-add_executable(cine_encoder WIN32 MACOSX_BUNDLE
-    app/basedialog.cpp app/basedialog.h
-    app/constants.h
-    app/encoder.cpp app/encoder.h
-    app/encoderstream.cpp app/encoderstream.h
-    app/fileiconprovider.cpp app/fileiconprovider.h
-    app/helper.cpp app/helper.h
-    app/main.cpp
-    app/mainwindow.cpp app/mainwindow.h app/mainwindow.ui
-    app/message.cpp app/message.h app/message.ui
-    app/notification.cpp app/notification.h app/notification.ui
-    app/popupmessage.cpp app/popupmessage.h app/popupmessage.ui
-    app/preset.cpp app/preset.h app/preset.ui
-    app/progress.cpp app/progress.h app/progress.ui
-    app/report.cpp app/report.h app/report.ui
-    app/settings.cpp app/settings.h app/settings.ui
-    app/streamconverter.cpp app/streamconverter.h app/streamconverter.ui
-    app/tables.h
-    app/widgets/qanimatedsvg.cpp app/widgets/qanimatedsvg.h
-    app/widgets/qdoublebutton.cpp app/widgets/qdoublebutton.h
-    app/widgets/qstreamview.cpp app/widgets/qstreamview.h
-    app/files.qrc
-)
-target_link_libraries(cine_encoder PRIVATE
-    Qt::Core
-    Qt::Gui
-    Qt::Multimedia
-    Qt::Svg
-)
-
-target_include_directories(cine_encoder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/app)
-
-if((QT_VERSION_MAJOR GREATER 4))
-    target_link_libraries(cine_encoder PRIVATE
-        Qt::Widgets
-    )
+set(_ffmpeg_default_root "$ENV{FFMPEG_ROOT}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT _ffmpeg_default_root AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/builddir/nvenc-compat/install/lib/pkgconfig/libavcodec.pc")
+    set(_ffmpeg_default_root "${CMAKE_CURRENT_SOURCE_DIR}/builddir/nvenc-compat/install")
+endif()
+set(FFMPEG_ROOT "${_ffmpeg_default_root}" CACHE PATH "Optional FFmpeg shared-library installation")
+add_library(cine_ffmpeg_libraries INTERFACE)
+if(WIN32 AND FFMPEG_ROOT)
+    # Windows shared development builds often have import libraries but no .pc files.
+    find_path(FFMPEG_INCLUDE_DIR libavcodec/avcodec.h PATHS "${FFMPEG_ROOT}/include" NO_DEFAULT_PATH)
+    if(NOT FFMPEG_INCLUDE_DIR)
+        message(FATAL_ERROR "FFMPEG_ROOT must contain FFmpeg 5.1+ development headers")
+    endif()
+    target_include_directories(cine_ffmpeg_libraries INTERFACE "${FFMPEG_INCLUDE_DIR}")
+    foreach(component avcodec avformat avutil avfilter swscale swresample)
+        find_library(FFMPEG_${component}_LIBRARY NAMES ${component} PATHS "${FFMPEG_ROOT}/lib" NO_DEFAULT_PATH)
+        if(NOT FFMPEG_${component}_LIBRARY)
+            message(FATAL_ERROR "FFMPEG_ROOT is missing the ${component} import library")
+        endif()
+        target_link_libraries(cine_ffmpeg_libraries INTERFACE "${FFMPEG_${component}_LIBRARY}")
+    endforeach()
+else()
+    find_package(PkgConfig REQUIRED)
+    set(_ffmpeg_module FFMPEG)
+    if(FFMPEG_ROOT)
+        set(ENV{PKG_CONFIG_PATH} "${FFMPEG_ROOT}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+        # Separate pkg-config caches when switching FFmpeg installations.
+        string(MD5 _ffmpeg_root_key "${FFMPEG_ROOT}")
+        set(_ffmpeg_module "FFMPEG_${_ffmpeg_root_key}")
+        message(STATUS "Using FFmpeg from ${FFMPEG_ROOT}")
+    endif()
+    pkg_check_modules(${_ffmpeg_module} REQUIRED IMPORTED_TARGET
+        libavcodec>=59.37 libavformat>=59.27 libavutil>=57.28
+        libavfilter>=8.44 libswscale>=6.7 libswresample>=4.7)
+    target_link_libraries(cine_ffmpeg_libraries INTERFACE PkgConfig::${_ffmpeg_module})
 endif()
 
-if(DEFINES___contains___WM_CUSTOM)
-    target_sources(cine_encoder PUBLIC
-        app/basewindow_cwm.cpp app/basewindow_cwm.h
-    )
-endif()
-
-if(UNIX AND NOT DEFINES___contains___WM_CUSTOM AND NOT MACOS)
-    target_sources(cine_encoder PUBLIC
-        app/platform_unix/basewindow.cpp app/platform_unix/basewindow.h
-        app/platform_unix/xutil.cpp app/platform_unix/xutil.h
-    )
-endif()
-
-if(WIN32 AND NOT DEFINES___contains___WM_CUSTOM)
-    target_sources(cine_encoder PUBLIC
-        platform_win/basewindow.cpp platform_win/basewindow.h
-    )
-endif()
+# The media library has no GUI/toolkit dependency on either platform.
+add_library(cine_media STATIC app/core/job.cpp app/core/worker.cpp app/core/media.cpp app/core/hdr.cpp app/core/settings.cpp app/core/encoding_choices.cpp app/core/files.cpp app/core/queue.cpp app/third_party/tinyxml2/tinyxml2.cpp)
+target_include_directories(cine_media PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_link_libraries(cine_media PUBLIC cine_ffmpeg_libraries Threads::Threads)
 
 if(WIN32)
-    target_link_libraries(cine_encoder PRIVATE
-        dwmapi
-        user32
-    )
+    include(cmake/WindowsWinUI.cmake)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    include(cmake/MacOSAppKit.cmake)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    configure_file(app/resources/icons/cine-encoder.png cine-encoder.png COPYONLY)
+    configure_file(app/resources/icons/cine-encoder.svg cine-encoder.svg COPYONLY)
+    pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0>=3.22)
+    pkg_check_modules(GSTREAMER REQUIRED IMPORTED_TARGET gstreamer-app-1.0>=1.10 gstreamer-video-1.0>=1.10)
+    set(GTK_FRONTEND_SOURCES app/gtk/application.cpp app/gtk/window.cpp app/gtk/workspace.cpp app/gtk/splitter.cpp app/gtk/presets.cpp app/gtk/playback.cpp)
+    add_executable(cine_encoder app/gtk/main.cpp ${GTK_FRONTEND_SOURCES})
+    target_link_libraries(cine_encoder PRIVATE cine_media PkgConfig::GTK3 PkgConfig::GSTREAMER)
+    if(FFMPEG_ROOT)
+        set_property(TARGET cine_encoder PROPERTY INSTALL_RPATH "${FFMPEG_ROOT}/lib")
+    endif()
+    if(BUILD_TESTING)
+        add_executable(playback_tests tests/playback.cpp app/gtk/playback.cpp)
+        target_link_libraries(playback_tests PRIVATE cine_media PkgConfig::GTK3 PkgConfig::GSTREAMER)
+        add_test(NAME playback COMMAND playback_tests)
+        set_tests_properties(playback PROPERTIES TIMEOUT 45)
+        add_executable(gtk_preset_tests tests/gtk_presets.cpp app/gtk/presets.cpp)
+        target_link_libraries(gtk_preset_tests PRIVATE cine_media PkgConfig::GTK3)
+        add_test(NAME gtk_presets COMMAND gtk_preset_tests)
+        set_tests_properties(gtk_presets PROPERTIES TIMEOUT 120)
+        add_executable(gtk_integration_tests tests/gtk_integration.cpp ${GTK_FRONTEND_SOURCES})
+        target_link_libraries(gtk_integration_tests PRIVATE cine_media PkgConfig::GTK3 PkgConfig::GSTREAMER)
+        add_test(NAME gtk_frontend COMMAND gtk_integration_tests)
+        set_tests_properties(gtk_frontend PROPERTIES TIMEOUT 90 SKIP_RETURN_CODE 77)
+        add_test(NAME gtk_compact_workspace COMMAND gtk_integration_tests --compact-workspace)
+        set_tests_properties(gtk_compact_workspace PROPERTIES LABELS "linux;gui" TIMEOUT 90 SKIP_RETURN_CODE 77)
+        add_test(NAME gtk_output_naming COMMAND gtk_integration_tests --output-naming)
+        set_tests_properties(gtk_output_naming PROPERTIES LABELS "linux;gui" TIMEOUT 30 SKIP_RETURN_CODE 77)
+        foreach(locale IN ITEMS de_DE nl ru_RU zh_CN zh_TW fr_FR)
+            add_test(NAME gtk_locale_${locale} COMMAND gtk_integration_tests --locale ${locale})
+            set_tests_properties(gtk_locale_${locale} PROPERTIES
+                LABELS "linux;gui" TIMEOUT 30 SKIP_RETURN_CODE 77
+                ENVIRONMENT "LANGUAGE=${locale};LC_ALL=C.UTF-8")
+        endforeach()
+        add_test(NAME gtk_locale_preference_order COMMAND gtk_integration_tests --locale zh_TW:ru_RU)
+        set_tests_properties(gtk_locale_preference_order PROPERTIES
+            LABELS "linux;gui" TIMEOUT 30 SKIP_RETURN_CODE 77
+            ENVIRONMENT "LANGUAGE=zh_TW:ru_RU;LC_ALL=C.UTF-8")
+        find_program(DBUS_RUN_SESSION dbus-run-session)
+        if(DBUS_RUN_SESSION)
+            add_test(NAME gtk_single_instance COMMAND "${DBUS_RUN_SESSION}" --
+                $<TARGET_FILE:gtk_integration_tests> --single-instance $<TARGET_FILE:cine_encoder>)
+            set_tests_properties(gtk_single_instance PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+        endif()
+        find_program(LDD_EXECUTABLE ldd)
+        if(LDD_EXECUTABLE)
+            add_test(NAME linux_without_qt COMMAND ${CMAKE_COMMAND}
+                -DLDD=${LDD_EXECUTABLE} -DPROGRAM=$<TARGET_FILE:cine_encoder>
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_qt.cmake)
+        endif()
+    endif()
+    install(FILES packaging/linux/cine-encoder.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES app/resources/icons/cine-encoder.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps)
+    install(FILES app/resources/icons/cine-encoder.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+else()
+    message(FATAL_ERROR "Supported platforms: Windows (WinUI 3), Linux (GTK3), and macOS (AppKit)")
 endif()
 
-if(UNIX AND NOT MACOS)
-    target_link_libraries(cine_encoder PRIVATE
-        Qt::X11Extras
-        X11
-        Xext
-        mediainfo
-    )
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    install(TARGETS cine_encoder RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-install(TARGETS cine_encoder
-    BUNDLE DESTINATION .
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
-
-# Consider using qt_generate_deploy_app_script() for app deployment if
-# the project can use Qt 6.3. In that case rerun qmake2cmake with
-# --min-qt-version=6.3.
+if(BUILD_TESTING)
+    if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # These AppKit model tests use only C++, with no Apple SDK dependency.
+        add_executable(macos_batch_progress_tests app/macos/Tests/batch_progress.cpp)
+        add_test(NAME macos_batch_progress COMMAND macos_batch_progress_tests)
+        add_executable(macos_export_config_tests app/macos/Tests/export_config.cpp)
+        target_link_libraries(macos_export_config_tests PRIVATE cine_media)
+        add_test(NAME macos_export_config COMMAND macos_export_config_tests)
+        add_executable(macos_workspace_geometry_tests app/macos/Tests/workspace_geometry.cpp)
+        add_test(NAME macos_workspace_geometry COMMAND macos_workspace_geometry_tests)
+        add_executable(macos_preview_position_tests app/macos/Tests/preview_position.cpp)
+        add_test(NAME macos_preview_position COMMAND macos_preview_position_tests)
+        add_executable(macos_preview_video_decoder_tests
+            app/macos/Tests/preview_video_decoder.cpp app/macos/Workspace/PreviewVideoDecoder.cpp)
+        target_link_libraries(macos_preview_video_decoder_tests PRIVATE cine_ffmpeg_libraries)
+        # MacPorts can install ffmpeg7 without the unversioned CLI on PATH.
+        if(FFMPEG_ROOT)
+            find_program(CINE_PREVIEW_TEST_FFMPEG NAMES ffmpeg ffmpeg7
+                PATHS "${FFMPEG_ROOT}/bin" NO_DEFAULT_PATH)
+        endif()
+        find_program(CINE_PREVIEW_TEST_FFMPEG NAMES ffmpeg ffmpeg7)
+        if(CINE_PREVIEW_TEST_FFMPEG)
+            set(_cine_preview_fixture "${CMAKE_CURRENT_BINARY_DIR}/macos-preview-video-test.mkv")
+            add_test(NAME macos_preview_fixture COMMAND ${CMAKE_COMMAND}
+                "-DFFMPEG=${CINE_PREVIEW_TEST_FFMPEG}"
+                "-DFIXTURE=${_cine_preview_fixture}"
+                "-DROTATED_FIXTURE=${_cine_preview_fixture}.rotated.mp4"
+                "-DAUDIO_FIXTURE=${_cine_preview_fixture}.audio.mka"
+                "-DCOLOR_FIXTURE=${_cine_preview_fixture}.color.mkv"
+                "-DCOVER_FIXTURE=${_cine_preview_fixture}.cover.m4a"
+                "-DHD_FIXTURE=${_cine_preview_fixture}.hd.mp4"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/app/macos/Tests/preview_video_decoder.cmake")
+            set_tests_properties(macos_preview_fixture PROPERTIES TIMEOUT 30 FIXTURES_SETUP cine_preview_mkv)
+            add_test(NAME macos_preview_video_decoder COMMAND macos_preview_video_decoder_tests
+                "${_cine_preview_fixture}" "${_cine_preview_fixture}.rotated.mp4"
+                "${_cine_preview_fixture}.audio.mka" "${_cine_preview_fixture}.color.mkv"
+                "${_cine_preview_fixture}.cover.m4a" "${_cine_preview_fixture}.hd.mp4")
+            set_tests_properties(macos_preview_video_decoder PROPERTIES TIMEOUT 30 FIXTURES_REQUIRED cine_preview_mkv)
+            if(APPLE AND CINE_MACOS_WORKSPACE_SMOKE)
+                set_tests_properties(macos_workspace_smoke PROPERTIES FIXTURES_REQUIRED cine_preview_mkv
+                    ENVIRONMENT "CINE_MACOS_PREVIEW_FIXTURE=${_cine_preview_fixture};CINE_MACOS_PREVIEW_AUDIO_FIXTURE=${_cine_preview_fixture}.audio.mka;CINE_MACOS_PREVIEW_COVER_FIXTURE=${_cine_preview_fixture}.cover.m4a;CINE_MACOS_PREVIEW_SILENT_FIXTURE=${_cine_preview_fixture}.hd.mp4")
+            endif()
+        endif()
+    endif()
+    add_executable(encoding_choice_tests tests/encoding_choices.cpp)
+    target_link_libraries(encoding_choice_tests PRIVATE cine_media)
+    add_test(NAME encoding_choices COMMAND encoding_choice_tests)
+    set_tests_properties(encoding_choices PROPERTIES TIMEOUT 60)
+    add_executable(winui_preference_tests tests/winui_preferences.cpp)
+    target_link_libraries(winui_preference_tests PRIVATE cine_media)
+    add_test(NAME winui_preferences COMMAND winui_preference_tests)
+    add_executable(preset_tests tests/presets.cpp)
+    target_link_libraries(preset_tests PRIVATE cine_media)
+    add_test(NAME xml_presets COMMAND preset_tests)
+    add_executable(queue_integration_tests tests/queue_integration.cpp)
+    target_link_libraries(queue_integration_tests PRIVATE cine_media)
+    add_test(NAME desktop_queue COMMAND queue_integration_tests)
+    set_tests_properties(desktop_queue PROPERTIES TIMEOUT 120)
+    add_executable(hdr_integration_tests tests/hdr_integration.cpp)
+    target_link_libraries(hdr_integration_tests PRIVATE cine_media)
+    add_test(NAME hdr_integration COMMAND hdr_integration_tests)
+    set_tests_properties(hdr_integration PROPERTIES TIMEOUT 120)
+    add_executable(media_integration_tests tests/media_integration.cpp)
+    target_link_libraries(media_integration_tests PRIVATE cine_media)
+    add_test(NAME media_integration COMMAND media_integration_tests)
+    set_tests_properties(media_integration PROPERTIES TIMEOUT 120)
+endif()

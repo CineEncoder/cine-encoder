@@ -1,41 +1,27 @@
-============
 Installation
 ============
 
-|
+Windows
+-------
 
-Supported operating system:  Linux x86_64, Windows8/10 x86_64
+Use the WinUI installer on Windows 10 version 1809 (build 17763) or later,
+including Windows 11. For an unpackaged build, keep the entire Release
+directory together and run ``CineEncoder.exe``. The target system needs the
+matching Microsoft Visual C++ Redistributable.
 
-|
+Linux
+-----
 
-Make sure that the NVIDIA drivers are installed in accordance with the following requirements: `Using FFMPEG with NVIDIA. <https://docs.nvidia.com/video-technologies/video-codec-sdk/ffmpeg-with-nvidia-gpu/index.html>`_
+Install the distribution package if one is available for your system. The
+GTK frontend uses GTK 3.22+, FFmpeg 5.1+ shared libraries and GStreamer 1.10+
+with playback plugins. Distribution recipes and the desktop entry are under
+``packaging/linux/``. To install a local build, follow :doc:`build` and run
+``cmake --install builddir/gtk`` with permission to write to the install prefix.
 
-|
+macOS
+-----
 
-- Arch Linux / Manjaro Linux:
-
-  - install `AUR package <https://aur.archlinux.org/packages/cine-encoder/>`_ or cine-encoder-(ver)_manjaro_x86_64.pkg.tar.xz file from `release <https://github.com/CineEncoder/cine-encoder/releases>`_
-
-|
-
-- Debian 10.6 / Ubuntu 20.04 / Linux Mint 20:
-
-  - install file cine-encoder-(ver)_amd64.deb from `release <https://github.com/CineEncoder/cine-encoder/releases>`_
-
-|
-
-- Fedora 33:
-
-  - to satisfy ffmpeg dependency Fedora users have to use rpmfusion (https://rpmfusion.org/)
-  - install file cine-encoder-(ver)_fedora_x86_64.rpm from `release <https://github.com/CineEncoder/cine-encoder/releases>`_
-
-|
-
-- CentOS 7.8:
-
-  - to satisfy ffmpeg dependency CentOS users have to use rpmfusion (https://rpmfusion.org/)
-  - install file cine-encoder-(ver)_centos7_x86_64.rpm from `release <https://github.com/CineEncoder/cine-encoder/releases>`_
-
-|
-
-\*ver - current version
+The AppKit bundle targets macOS Monterey (12.0) and later. The standalone
+installer places ``CineEncoder.app`` in ``/Applications``. A local development
+build uses the FFmpeg libraries from its build environment. Both the app and
+its libraries must support the target macOS version and architecture.

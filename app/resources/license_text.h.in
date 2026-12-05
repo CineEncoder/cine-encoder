@@ -1,0 +1,4 @@
+// Generated from the repository LICENSE file by CMake.
+#pragma once
+
+#define CINE_ENCODER_LICENSE_TEXT R"CINE_LICENSE(@CINE_ENCODER_LICENSE_TEXT@)CINE_LICENSE"

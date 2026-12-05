@@ -1,0 +1,7 @@
+{
+  "name": "ffnvcodec",
+  "version": "12.2.72.0",
+  "description": "NVIDIA codec headers for the Cine Encoder Windows x64 FFmpeg build",
+  "homepage": "https://github.com/FFmpeg/nv-codec-headers",
+  "supports": "windows & x64 & !uwp"
+}

@@ -1,0 +1,800 @@
+<Window x:Class="CineEncoder.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives" Title="Cine Encoder">
+    <Grid Background="{ThemeResource WorkspaceBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="26" />
+        </Grid.RowDefinitions>
+        <TitleBar x:Name="AppTitleBar" Height="32" Background="{ThemeResource WorkspaceHeaderBrush}">
+            <TitleBar.Resources>
+                <!-- Content activates the expanded template; keep it aligned with the caption row. -->
+                <x:Double x:Key="TitleBarExpandedHeight">32</x:Double>
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Left</HorizontalAlignment>
+            </TitleBar.Resources>
+            <TitleBar.IconSource>
+                <BitmapIconSource UriSource="ms-appx:///cine-encoder.png" ShowAsMonochrome="False" />
+            </TitleBar.IconSource>
+            <TitleBar.Content>
+                <ScrollViewer x:Name="TitleMenuScroll" TitleBar.IsDragRegion="False"
+                              HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                <MenuBar x:Name="MainMenu" TitleBar.IsDragRegion="False" Height="32" MinHeight="0" Padding="4,0" HorizontalAlignment="Left" VerticalAlignment="Stretch">
+                    <MenuBar.Resources>
+                        <Thickness x:Key="MenuBarItemMargin">4,0,4,0</Thickness>
+                        <Thickness x:Key="MenuBarItemButtonPadding">10,0,10,0</Thickness>
+                    </MenuBar.Resources>
+                    <MenuBarItem Title="File">
+                        <MenuFlyoutItem x:Name="AddFilesMenuItem" Text="Add Files…" Tag="add" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="O" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="OutputFolderMenuItem" Text="Output Folder…" Tag="output-folder" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="L" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="UseSourceFoldersMenuItem" Text="Use Source Folders" Tag="use-source-folders" Click="OnAction" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="AppSettingsMenuItem" Text="Settings…" Tag="app-settings" Click="OnAction" />
+                        <MenuFlyoutItem Text="Exit" Tag="exit" Click="OnAction" />
+                    </MenuBarItem>
+                    <MenuBarItem Title="Edit">
+                        <MenuFlyoutItem x:Name="RemoveSourceMenuItem" Text="Remove Source" Tag="remove" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="RemoveCompletedMenuItem" Text="Remove Completed Jobs" Tag="remove-completed" Click="OnAction"
+                                        ToolTipService.ToolTip="Remove completed jobs from the list and keep their exported files." />
+                        <MenuFlyoutItem x:Name="ClearQueueMenuItem" Text="Clear Queue…" Tag="clear" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="SelectUnreadableMenuItem" Text="Select Unreadable Source" Tag="select-unreadable" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="SelectFailedMenuItem" Text="Select Failed Job" Tag="select-failed" Click="OnAction" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="MoveUpMenuItem" Text="Move Up" Tag="up" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="MoveDownMenuItem" Text="Move Down" Tag="down" Click="OnAction" />
+                    </MenuBarItem>
+                    <MenuBarItem Title="Preset">
+                        <MenuFlyoutItem x:Name="FocusPresetSearchMenuItem" Text="Search Presets" Tag="focus-preset-search" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="P" Modifiers="Control,Shift" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ShowAppliedPresetMenuItem" Text="Show Applied Preset" Tag="show-applied-preset" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="A" Modifiers="Control,Shift" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ApplyPresetMenuItem" Text="Apply Selected Preset" Tag="load-preset" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="SavePresetMenuItem" Text="Save Encoding Preset…" Tag="save-preset" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="S" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ImportPresetMenuItem" Text="Import Preset…" Tag="import-preset" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="ExportPresetMenuItem" Text="Export Selected Preset…" Tag="export-preset" Click="OnAction" IsEnabled="False" />
+                    </MenuBarItem>
+                    <MenuBarItem Title="Queue">
+                        <MenuFlyoutItem x:Name="FocusActiveJobMenuItem" Text="Go to Active Job" Tag="focus-active-job" Click="OnAction" />
+                        <MenuFlyoutItem x:Name="StartMenuItem" Text="Start Queue" Tag="start" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="Enter" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="PauseMenuItem" Text="Pause Queue" Tag="pause" Click="OnAction" IsEnabled="False" />
+                        <MenuFlyoutItem x:Name="StopMenuItem" Text="Stop Queue" Tag="stop" Click="OnAction" IsEnabled="False" />
+                    </MenuBarItem>
+                    <MenuBarItem Title="Window">
+                        <MenuFlyoutItem x:Name="FocusQueueMenuItem" Text="Encoding Queue" Tag="focus-queue" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="Number1" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="FocusExportSettingsMenuItem" Text="Export Settings" Tag="settings" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="E" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="FocusMediaPathMenuItem" Text="Media Browser Address" Tag="focus-media-path" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="L" Modifiers="Control,Shift" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Preview" Tag="preview" Click="OnAction" />
+                        <MenuFlyoutItem Text="Source Tracks" Tag="show-source-tracks" Click="OnAction" />
+                        <MenuFlyoutItem Text="Source Range" Tag="show-source-range" Click="OnAction" />
+                        <MenuFlyoutItem Text="Log" Tag="log" Click="OnAction">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="J" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <ToggleMenuFlyoutItem x:Name="ShowBrowsers" Text="Show Media and Preset Browsers"
+                                              IsChecked="True" Tag="toggle-browsers" Click="OnAction">
+                            <ToggleMenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="B" Modifiers="Control" />
+                            </ToggleMenuFlyoutItem.KeyboardAccelerators>
+                        </ToggleMenuFlyoutItem>
+                        <MenuFlyoutItem Text="Reset Workspace" Tag="reset-workspace" Click="OnAction" />
+                    </MenuBarItem>
+                    <MenuBarItem Title="Help">
+                        <MenuFlyoutItem x:Name="AboutMenuItem" Text="About Cine Encoder" Tag="about" Click="OnAction" />
+                    </MenuBarItem>
+                </MenuBar>
+                </ScrollViewer>
+            </TitleBar.Content>
+        </TitleBar>
+        <ScrollViewer x:Name="WorkspaceScroll" Grid.Row="2" SizeChanged="OnWorkspaceSizeChanged"
+                      HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
+                      VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto">
+        <Grid x:Name="Root" Padding="5">
+            <Grid.Resources>
+                <Style TargetType="primitives:Thumb">
+                    <Setter Property="Background" Value="{ThemeResource WorkspaceBackgroundBrush}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="primitives:Thumb">
+                                <Border Background="{TemplateBinding Background}" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Grid.Resources>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="BrowserColumn" Width="326" />
+                <ColumnDefinition x:Name="BrowserDividerColumn" Width="5" />
+                <ColumnDefinition x:Name="EditorColumn" Width="*" MinWidth="430" />
+                <ColumnDefinition x:Name="SettingsDividerColumn" Width="5" />
+                <ColumnDefinition x:Name="SettingsColumn" Width="360" MinWidth="296" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="MainWorkspaceRow" Height="*" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="BrowserPanel" MinWidth="216">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="MediaBrowserRow" Height="5*" MinHeight="180" />
+                    <RowDefinition x:Name="BrowserSplitRow" Height="5" />
+                    <RowDefinition x:Name="PresetBrowserRow" Height="6*" MinHeight="240" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource PanelFrame}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="34" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" MinHeight="28" />
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource PanelHeader}">
+                            <Grid ColumnSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="MediaBrowserTitle" Text="Media Browser" Style="{StaticResource PanelTitle}"
+                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Margin="0,0,7,0">
+                                    <Button x:Name="BrowserOpenFolderButton" IsEnabled="False"
+                                            Style="{StaticResource ToolButton}" Tag="browser-open-folder" Click="OnAction"
+                                            ToolTipService.ToolTip="Open current folder in File Explorer"
+                                            AutomationProperties.Name="Open current folder in File Explorer">
+                                        <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                                    </Button>
+                                    <Button x:Name="BrowserRefreshButton" Style="{StaticResource ToolButton}" Tag="browser-refresh" Click="OnAction"
+                                            ToolTipService.ToolTip="Refresh folder (F5)" AutomationProperties.Name="Refresh folder">
+                                        <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Refresh" /></Viewbox>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Grid Grid.Row="1" Padding="7" ColumnSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="BrowserUpButton" IsEnabled="False" Style="{StaticResource CompactFieldToolButton}" Tag="browser-up" Click="OnAction" ToolTipService.ToolTip="Parent folder (Alt+Up)" AutomationProperties.Name="Parent folder">
+                                <FontIcon Glyph="&#xE74A;" FontSize="14" />
+                            </Button>
+                            <TextBox x:Name="BrowserPath" Style="{StaticResource CompactFieldEditor}" Grid.Column="1" PlaceholderText="Folder path" KeyDown="OnBrowserKeyDown" AutomationProperties.Name="Media browser folder">
+                                <ToolTipService.ToolTip>
+                                    <StackPanel Spacing="4" MaxWidth="360">
+                                        <TextBlock Text="{x:Bind BrowserPath.Text, Mode=OneWay}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="BrowserPathInstructions" Text="Enter opens the folder. Esc restores the current path. Alt+Up goes to the parent folder. F5 refreshes."
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </ToolTipService.ToolTip>
+                            </TextBox>
+                            <Button x:Name="BrowserChooseFolderButton" Grid.Column="2" Style="{StaticResource CompactFieldToolButton}" Tag="browse-media" Click="OnAction" ToolTipService.ToolTip="Browse folder" AutomationProperties.Name="Choose media folder">
+                                <Viewbox Style="{StaticResource ToolbarSymbol}">
+                                    <PathIcon Data="F0 M 0,2 L 5,2 7,4 14,4 14,12 0,12 Z M 1,3 L 1,11 13,11 13,5 6.6,5 4.6,3 Z" />
+                                </Viewbox>
+                            </Button>
+                        </Grid>
+                        <Button x:Name="BrowserAllFilesButton" Grid.Row="2" Margin="7,0" HorizontalAlignment="Right" Style="{StaticResource ToolButton}" Tag="browser-all-files" Click="OnAction" Visibility="Collapsed" Content="All files…" ToolTipService.ToolTip="Choose from all files in this folder" />
+                        <ListView x:Name="MediaBrowserList" Grid.Row="3" SelectionMode="Extended" DoubleTapped="OnBrowserDoubleTapped" PreviewKeyDown="OnMediaListKeyDown" SelectionChanged="OnMediaBrowserSelectionChanged"
+                                  AutomationProperties.Name="Media files and folders"
+                                  AutomationProperties.HelpText="Enter opens the selected folder or adds selected files to the queue. F5 refreshes. Alt+Up opens the parent folder."
+                                  HorizontalContentAlignment="Stretch" Margin="4,0" />
+                        <TextBlock x:Name="BrowserEmptyHint" Grid.Row="3" Margin="12,8"
+                                   Text="No visible items. Go up or choose another folder."
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   IsHitTestVisible="False" Visibility="Collapsed" />
+                        <Grid Grid.Row="4" Padding="10,0" ColumnSpacing="8" Background="{ThemeResource WorkspaceHeaderBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="BrowserCount" Text="Choose a media folder"
+                                       TextTrimming="CharacterEllipsis" Style="{StaticResource ColumnTitle}" />
+                            <Button x:Name="BrowserAddButton" Grid.Column="1" Content="Add to Queue" IsEnabled="False" Tag="browser-add" Click="OnAction" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" FontSize="11" Padding="8,0" />
+                        </Grid>
+                    </Grid>
+                </Border>
+                <primitives:Thumb x:Name="BrowserSplitDivider" Grid.Row="1" Tag="browser-split" DragDelta="OnWorkspaceDrag"
+                                  AutomationProperties.Name="Resize Media and Preset Browsers" />
+                <Border Grid.Row="2" Style="{StaticResource PanelFrame}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" MinHeight="34" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource PanelHeader}">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="PresetBrowserTitle" Text="Preset Browser" Style="{StaticResource PanelTitle}"
+                                           TextWrapping="Wrap" />
+                                <Button x:Name="PresetTransferButton" Grid.Column="1" Margin="0,0,6,0"
+                                        Style="{StaticResource ToolButton}" VerticalAlignment="Center"
+                                        AutomationProperties.Name="Preset file actions"
+                                        ToolTipService.ToolTip="Import or export a user preset">
+                                    <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="More" /></Viewbox>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuFlyoutItem Text="Import Preset…" Tag="import-preset" Click="OnAction" />
+                                            <MenuFlyoutItem x:Name="ExportPresetPanelItem" Text="Export Selected Preset…" Tag="export-preset" Click="OnAction" IsEnabled="False" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <Grid Grid.Row="1" Margin="8" ColumnSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PresetSearch" Style="{StaticResource CompactFieldEditor}" MinWidth="0" PlaceholderText="Search presets" TextChanged="OnPresetSearch"
+                                     PreviewKeyDown="OnPresetSearchKeyDown" AutomationProperties.Name="Search presets"
+                                     Padding="26,3,8,3"
+                                     ToolTipService.ToolTip="Search by preset name, encoder, category or audio extension such as .wav. Esc clears the search." />
+                            <FontIcon x:Name="PresetSearchIcon" Glyph="&#xE721;" FontSize="12"
+                                      Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                      IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+                            <Button x:Name="SavePresetButton" Grid.Column="1" Tag="save-preset" Click="OnAction" Style="{StaticResource CompactFieldToolButton}"
+                                    AutomationProperties.Name="Save Encoding Preset…" ToolTipService.ToolTip="Save encoding preset (Ctrl+S)">
+                                <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Save" /></Viewbox>
+                            </Button>
+                            <Button x:Name="DeletePresetButton" Grid.Column="2" IsEnabled="False" Tag="delete-preset" Click="OnAction" Style="{StaticResource CompactFieldToolButton}"
+                                    AutomationProperties.Name="Delete the selected user preset" ToolTipService.ToolTip="Delete the selected user preset">
+                                <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Delete" /></Viewbox>
+                            </Button>
+                        </Grid>
+                        <Grid Grid.Row="2">
+                            <TreeView x:Name="PresetTree" SelectionMode="Single"
+                                      ItemInvoked="OnPresetInvoked" SelectionChanged="OnPresetSelectionChanged"
+                                      PreviewKeyDown="OnPresetSearchKeyDown"
+                                      AutomationProperties.Name="Encoding presets" CanDragItems="False"
+                                      CanReorderItems="False" ScrollViewer.HorizontalScrollMode="Disabled">
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem">
+                                        <Setter Property="UseSystemFocusVisuals" Value="True" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock x:Name="PresetRowLabel" Text="{Binding Content.Text}"
+                                                   Style="{Binding Content.Style}" VerticalAlignment="Center"
+                                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                   DataContextChanged="OnPresetRowContextChanged" />
+                                    </DataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                            <StackPanel x:Name="PresetEmpty" VerticalAlignment="Center" Spacing="4"
+                                        Margin="12,0" Visibility="Collapsed">
+                                <TextBlock x:Name="PresetNoResults" Text="No presets match your search." TextWrapping="Wrap"
+                                           TextAlignment="Center" Style="{StaticResource WorkspaceSecondaryText}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <Button x:Name="ClearPresetSearchButton" Content="Clear search"
+                                        HorizontalAlignment="Center" Style="{StaticResource LinkButton}"
+                                        MinHeight="{StaticResource WorkspaceFieldMinHeight}"
+                                        Tag="clear-preset-search" Click="OnAction" />
+                            </StackPanel>
+                        </Grid>
+                        <Border x:Name="PresetSelectionBar" Grid.Row="3" Visibility="Collapsed"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0"
+                                Padding="8,4">
+                            <TextBlock x:Name="PresetSelectionLabel" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+            <primitives:Thumb x:Name="BrowserDivider" Grid.Column="1" Tag="sidebar" DragDelta="OnWorkspaceDrag" AutomationProperties.Name="Resize browser panels" />
+            <Grid x:Name="QueuePane" Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="QueueRowHeight" Height="6*" MinHeight="240" />
+                    <RowDefinition Height="5" />
+                    <RowDefinition Height="5*" MinHeight="280" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource PanelFrame}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="34" />
+                            <RowDefinition Height="Auto" MinHeight="42" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" MinHeight="35" />
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource PanelHeader}">
+                            <TextBlock x:Name="QueueHeading" Text="Queue" Style="{StaticResource PanelTitle}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Text, ElementName=QueueHeading}" />
+                        </Border>
+                        <Grid x:Name="QueueToolbar" Grid.Row="1" Padding="6,3" SizeChanged="OnQueueToolbarSizeChanged">
+                            <StackPanel x:Name="FileActions" Orientation="Horizontal" HorizontalAlignment="Left"
+                                        Spacing="2" SizeChanged="OnQueueToolbarSizeChanged">
+                                <Button x:Name="QueueAddButton" Content="Add files…" Tag="add" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Add files (Ctrl+O)" />
+                                <Button x:Name="RemoveButton" Tag="remove" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Remove selected source" AutomationProperties.Name="Remove source">
+                                    <FontIcon Glyph="&#xE738;" FontSize="14" />
+                                </Button>
+                                <Border Width="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="5" />
+                                <Button x:Name="MoveUpButton" Tag="up" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Move up (Ctrl+Up in queue)" AutomationProperties.Name="Move source up">
+                                    <FontIcon Glyph="&#xE74A;" FontSize="14" />
+                                </Button>
+                                <Button x:Name="MoveDownButton" Tag="down" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Move down (Ctrl+Down in queue)" AutomationProperties.Name="Move source down">
+                                    <FontIcon Glyph="&#xE74B;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                            <StackPanel x:Name="QueueRunActions" Orientation="Horizontal" HorizontalAlignment="Right"
+                                        Spacing="3" SizeChanged="OnQueueToolbarSizeChanged">
+                                <Button x:Name="StopButton" Content="Stop" Tag="stop" Click="OnAction" Style="{StaticResource ToolButton}" IsEnabled="False" ToolTipService.ToolTip="Stop queue" AutomationProperties.Name="Stop queue" />
+                                <Button x:Name="PauseButton" Content="Pause" Tag="pause" Click="OnAction" Style="{StaticResource ToolButton}" IsEnabled="False" />
+                                <Grid x:Name="StartActionArea" Background="Transparent">
+                                    <Button x:Name="StartButton" Content="Start queue" Tag="start" Click="OnAction"
+                                        Style="{StaticResource AccentButtonStyle}" Padding="10,4" MinHeight="{StaticResource WorkspaceControlMinHeight}"
+                                        ToolTipService.ToolTip="Start queue (Ctrl+Enter)"
+                                        AutomationProperties.Name="Start queue" AutomationProperties.AcceleratorKey="Ctrl+Enter">
+                                        <Button.Resources>
+                                            <StaticResource x:Key="AccentButtonBackgroundDisabled" ResourceKey="ControlFillColorDisabledBrush" />
+                                            <StaticResource x:Key="AccentButtonForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+                                        </Button.Resources>
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Row="2" Background="Transparent" AllowDrop="True" DragOver="OnDragOver" DragLeave="OnQueueDragLeave" Drop="OnDrop">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="10,0,10,0" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="QueueStartHint" Margin="0,0,0,6" VerticalAlignment="Center" Visibility="Collapsed"
+                                           Style="{StaticResource WorkspaceSecondaryText}" TextWrapping="Wrap"
+                                           MaxLines="2" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{Binding Text, ElementName=QueueStartHint}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <Button x:Name="QueueStartTrackAction" Grid.Column="1" Content="Edit tracks"
+                                        Margin="0,0,0,6" VerticalAlignment="Center" Visibility="Collapsed"
+                                        Style="{StaticResource LinkButton}" Tag="fix-queue-tracks" Click="OnAction" />
+                            </Grid>
+                            <ListView x:Name="QueueList" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnSelectionChanged" PreviewKeyDown="OnQueueKeyDown" AutomationProperties.Name="Encoding queue" HorizontalContentAlignment="Stretch" ItemContainerStyle="{StaticResource QueueRow}" />
+                            <StackPanel x:Name="QueueEmpty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Spacing="8">
+                                <TextBlock Text="Queue is empty" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" />
+                                <TextBlock Text="Drop files from the Media Browser or your file manager."
+                                           MaxWidth="320" TextAlignment="Center" TextWrapping="Wrap"
+                                           Style="{StaticResource WorkspaceSecondaryText}" />
+                                <Button Content="Add files…" Tag="add" Click="OnAction" Style="{StaticResource LinkButton}" HorizontalAlignment="Center"
+                                        AutomationProperties.Name="Add source files" ToolTipService.ToolTip="Add files (Ctrl+O)" />
+                            </StackPanel>
+                            <Border x:Name="QueueDropOutline" Grid.RowSpan="2" Visibility="Collapsed" IsHitTestVisible="False"
+                                    BorderBrush="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                    BorderThickness="2" CornerRadius="5" Margin="4" />
+                        </Grid>
+                        <Grid x:Name="OutputControls" Grid.Row="3" Background="{ThemeResource WorkspaceHeaderBrush}" Padding="10,3" ColumnSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="OutputFolderTitle" Text="Output folder" Style="{StaticResource WorkspaceCaption}" />
+                            <TextBox x:Name="OutputDirectory" Style="{StaticResource CompactFieldEditor}" Grid.Column="1" PlaceholderText="Same folder as source" AutomationProperties.Name="Output folder" LostFocus="OnSettingsChanged" TextChanged="OnOutputPathChanged" PreviewKeyDown="OnInputEnter" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                <Button x:Name="ResetOutputFolderButton" IsEnabled="False" Tag="use-source-folders" Click="OnAction" Style="{StaticResource CompactFieldToolButton}"
+                                        AutomationProperties.Name="Use source folders" ToolTipService.ToolTip="Use source folders">
+                                    <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Clear" /></Viewbox>
+                                </Button>
+                                <Button x:Name="BrowseOutputButton" Content="Browse…" Tag="output-folder" Click="OnAction" Style="{StaticResource CompactFieldToolButton}"
+                                        AutomationProperties.Name="Browse for output folder" ToolTipService.ToolTip="Choose output folder (Ctrl+L)" />
+                            </StackPanel>
+                            <Border x:Name="OutputFolderErrorOutline" Grid.Column="1" BorderThickness="1"
+                                    CornerRadius="{StaticResource ControlCornerRadius}"
+                                    BorderBrush="{ThemeResource SystemFillColorCriticalBrush}"
+                                    IsHitTestVisible="False" Visibility="Collapsed" />
+                            <TextBlock x:Name="OutputFolderHint" Grid.Row="1" Grid.ColumnSpan="3"
+                                       TextWrapping="Wrap"
+                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                       AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                        </Grid>
+                    </Grid>
+                </Border>
+                <primitives:Thumb x:Name="QueueDivider" Grid.Row="1" Tag="queue" DragDelta="OnWorkspaceDrag" AutomationProperties.Name="Resize queue and encoding panels" />
+                <Border Grid.Row="2" Style="{StaticResource PanelFrame}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TabView x:Name="EditorTabs" IsAddTabButtonVisible="False" CanDragTabs="False" CanReorderTabs="False" TabWidthMode="SizeToContent">
+                            <TabViewItem Header="Preview" IsClosable="False">
+                                <Grid Padding="14" RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid Background="Black" MinHeight="110">
+                                        <MediaPlayerElement x:Name="Preview" AutoPlay="False" AreTransportControlsEnabled="False" Stretch="Uniform" />
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" Spacing="4">
+                                            <TextBlock x:Name="PreviewMessage" Text="Select a source to preview" Foreground="White" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                                                <Button x:Name="PreviewRetryButton" Content="Retry preview" Tag="preview-retry" Click="OnAction"
+                                                        Style="{StaticResource LinkButton}" Visibility="Collapsed" />
+                                                <Button x:Name="PreviewLogButton" Content="View log" Tag="preview-log" Click="OnAction"
+                                                        Style="{StaticResource LinkButton}" Visibility="Collapsed" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Slider x:Name="Timeline" Grid.Row="1" Minimum="0" Maximum="1" StepFrequency="0.001" ValueChanged="OnSeek" AutomationProperties.Name="Preview timeline" />
+                                    <Grid Grid.Row="2" ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel x:Name="PlaybackControls" Orientation="Horizontal" Spacing="3">
+                                            <Button x:Name="PlayButton" Tag="play" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Play" AutomationProperties.Name="Play">
+                                                <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon x:Name="PlayIcon" Symbol="Play" /></Viewbox>
+                                            </Button>
+                                            <Button Tag="rewind" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Stop preview" AutomationProperties.Name="Stop preview">
+                                                <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Stop" /></Viewbox>
+                                            </Button>
+                                            <Button Tag="previous" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Previous frame" AutomationProperties.Name="Previous frame">
+                                                <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Previous" /></Viewbox>
+                                            </Button>
+                                            <Button Tag="next" Click="OnAction" Style="{StaticResource ToolButton}" ToolTipService.ToolTip="Next frame" AutomationProperties.Name="Next frame">
+                                                <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Next" /></Viewbox>
+                                            </Button>
+                                            <Button x:Name="MuteButton" Content="Mute" Tag="mute" Click="OnAction" Style="{StaticResource ToolButton}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="PositionLabel" Grid.Column="1" Text="00:00:00.000 / 00:00:00.000"
+                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontFamily="Consolas" FontSize="11"
+                                                   TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   ToolTipService.ToolTip="{x:Bind PositionLabel.Text, Mode=OneWay}" />
+                                    </Grid>
+                                </Grid>
+                            </TabViewItem>
+                            <TabViewItem x:Name="SourceTracksTab" Header="Source" IsClosable="False">
+                                <Grid x:Name="TracksPage" Padding="12" RowSpacing="8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock x:Name="SourceDetails" TextTrimming="CharacterEllipsis"
+                                               MaxLines="2" IsTextSelectionEnabled="True" />
+                                    <Grid Grid.Row="1" ColumnSpacing="8" MaxWidth="320" HorizontalAlignment="Left">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="AddTracksButton" Tag="external" Click="OnAction" Style="{StaticResource SourceToolButton}">
+                                            <TextBlock Text="Add External Tracks…" TextWrapping="Wrap" />
+                                        </Button>
+                                        <Button x:Name="SourceFolderButton" Grid.Column="1" Tag="source-folder" Click="OnAction" Style="{StaticResource SourceToolButton}">
+                                            <TextBlock Text="Open Source Folder" TextWrapping="Wrap" />
+                                        </Button>
+                                        <Button x:Name="CopySourcePathButton" Grid.Column="2" Tag="copy-source-path" Click="OnAction"
+                                                Style="{StaticResource SourceToolButton}" ToolTipService.ToolTip="Copy source path"
+                                                AutomationProperties.Name="Copy source path">
+                                            <Viewbox Style="{StaticResource ToolbarSymbol}"><SymbolIcon Symbol="Copy" /></Viewbox>
+                                        </Button>
+                                    </Grid>
+                                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel Spacing="8">
+                                            <TextBlock x:Name="TracksEmptyHint" TextWrapping="Wrap"
+                                                       Style="{StaticResource RangeSummaryText}" />
+                                            <Button x:Name="TrackExportSettingsButton" Content="Audio &amp; subtitles settings"
+                                                    Tag="excluded-track-settings" Click="OnAction"
+                                                    Style="{StaticResource LinkButton}" Visibility="Collapsed" />
+                                            <Grid x:Name="TrackColumnHeaders" Visibility="Collapsed">
+                                                <TextBlock Text="Track" Style="{StaticResource ColumnTitle}" />
+                                                <TextBlock Grid.Column="1" Text="Language" Style="{StaticResource ColumnTitle}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="Track title" Style="{StaticResource ColumnTitle}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="3" Text="Default" Style="{StaticResource ColumnTitle}"
+                                                           TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                            <StackPanel x:Name="TracksPanel" Spacing="8" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </TabViewItem>
+                            <TabViewItem x:Name="SourceRangeTab" Header="Source Range" IsClosable="False">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="TrimPanel" Padding="14,10" Spacing="8">
+                                        <Grid ColumnSpacing="8" RowSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" MaxWidth="144" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock x:Name="PlayheadLabel" Text="Playhead" Style="{StaticResource WorkspaceText}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="PositionInput" Grid.Column="1" AutomationProperties.Name="Playhead"
+                                                     Style="{StaticResource TimecodeFieldEditor}" LostFocus="OnTimeChanged" PreviewKeyDown="OnInputEnter" />
+                                            <CheckBox x:Name="UseRange" Grid.Row="1" Grid.ColumnSpan="2" Click="OnTrimEnabled"
+                                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                      AutomationProperties.Name="Use range for this file">
+                                                <TextBlock Text="Use range for this file" TextWrapping="Wrap" />
+                                            </CheckBox>
+                                            <Button x:Name="ResetRangeButton" Grid.Row="1" Grid.Column="2" Content="Reset Range" Tag="reset-range" Click="OnAction"
+                                                    Style="{StaticResource FieldRowActionButton}" VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                                                    ToolTipService.ToolTip="Restore the source boundaries and use queue defaults" />
+                                            <TextBlock x:Name="RangeInLabel" Grid.Row="2" Text="In" Style="{StaticResource WorkspaceText}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="StartInput" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="In"
+                                                     Style="{StaticResource TimecodeFieldEditor}" LostFocus="OnTimeChanged" PreviewKeyDown="OnInputEnter" />
+                                            <Button x:Name="MarkInButton" Grid.Row="2" Grid.Column="2" Content="Set In Point" Tag="mark-start" Click="OnAction"
+                                                    Style="{StaticResource FieldRowActionButton}" HorizontalAlignment="Stretch"
+                                                    ToolTipService.ToolTip="Set the In point to the current playhead position" />
+                                            <TextBlock x:Name="RangeOutLabel" Grid.Row="3" Text="Out (exclusive)" Style="{StaticResource WorkspaceText}" VerticalAlignment="Center" />
+                                            <TextBox x:Name="EndInput" Grid.Row="3" Grid.Column="1" AutomationProperties.Name="Out (exclusive)"
+                                                     Style="{StaticResource TimecodeFieldEditor}" LostFocus="OnTimeChanged" PreviewKeyDown="OnInputEnter" />
+                                            <Button x:Name="MarkOutButton" Grid.Row="3" Grid.Column="2" Content="Set Out Point" Tag="mark-end" Click="OnAction"
+                                                    Style="{StaticResource FieldRowActionButton}" HorizontalAlignment="Stretch"
+                                                    ToolTipService.ToolTip="Set the exclusive Out point to the current playhead position" />
+                                        </Grid>
+                                        <TextBlock x:Name="RangeSummary" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                        <TextBlock x:Name="SourceRangeHint" Text="The enabled range overrides the queue trim defaults for this file. Stream copy cuts at keyframes." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabViewItem>
+                            <TabViewItem Header="Log" IsClosable="False">
+                                <Grid RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="CopyLogButton" Content="Copy log" Tag="copy-log" Click="OnAction"
+                                                Style="{StaticResource ToolButton}" IsEnabled="False" />
+                                        <Button x:Name="LatestLogButton" Content="Latest" Tag="log" Click="OnAction"
+                                                Style="{StaticResource ToolButton}" IsEnabled="False"
+                                                AutomationProperties.Name="Jump to latest log entry" />
+                                        <TextBlock x:Name="LogCopyStatus" VerticalAlignment="Center"
+                                                   AutomationProperties.LiveSetting="Polite"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <ScrollViewer x:Name="LogScroll" Grid.Row="1">
+                                        <TextBox x:Name="LogText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                                 AutomationProperties.Name="Queue log" PlaceholderText="No messages yet."
+                                                 FontFamily="Consolas" BorderThickness="0" Background="{ThemeResource WorkspaceHeaderBrush}" />
+                                    </ScrollViewer>
+                                </Grid>
+                            </TabViewItem>
+                        </TabView>
+                        <InfoBar x:Name="Notice" Grid.Row="1" IsOpen="False" IsClosable="True" Severity="Error">
+                            <InfoBar.ActionButton>
+                                <Button Content="View log" Tag="log" Click="OnAction" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                    </Grid>
+                </Border>
+            </Grid>
+            <primitives:Thumb x:Name="SettingsDivider" Grid.Column="3" Tag="settings" DragDelta="OnWorkspaceDrag" AutomationProperties.Name="Resize export settings panel" />
+            <Border x:Name="SettingsPane" Grid.Column="4" Style="{StaticResource PanelFrame}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" MinHeight="34" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource PanelHeader}">
+                        <Grid Padding="12,0" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ExportSettingsTitle" Text="Export Settings" Style="{StaticResource PanelTitle}"
+                                       Margin="0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="ExportSettingsState" Grid.Column="1" Text="Queue defaults"
+                                       Style="{StaticResource ColumnTitle}" TextAlignment="Right"
+                                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                       ToolTipService.ToolTip="{x:Bind ExportSettingsState.Text, Mode=OneWay}" />
+                        </Grid>
+                    </Border>
+                    <Grid x:Name="SettingsPage" Grid.Row="1" Padding="12" RowSpacing="10" LostFocus="OnSettingsChanged">
+                        <Grid.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.MergedDictionaries>
+                                    <ResourceDictionary Source="ms-appx:///WorkspaceInputResources.xaml" />
+                                </ResourceDictionary.MergedDictionaries>
+                                <DataTemplate x:Key="ExportChoiceLabel">
+                                    <TextBlock x:Name="ExportChoiceText" Text="{Binding}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ResourceDictionary>
+                        </Grid.Resources>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ActivePresetLabel" Style="{StaticResource ColumnTitle}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="ExportContainerLabel" Grid.Column="1"
+                                       TextTrimming="CharacterEllipsis" Style="{StaticResource ColumnTitle}" />
+                        </Grid>
+                        <ListView x:Name="SettingCategory" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnSettingCategory"
+                                  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                  AutomationProperties.Name="Export settings sections">
+                            <ListView.Resources>
+                                <ResourceDictionary>
+                                    <CornerRadius x:Key="ListViewItemCornerRadius">4</CornerRadius>
+                                    <ResourceDictionary.ThemeDictionaries>
+                                        <ResourceDictionary x:Key="Default">
+                                            <StaticResource x:Key="ListViewItemBackground" ResourceKey="ControlFillColorDefaultBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundPointerOver" ResourceKey="ControlFillColorSecondaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundPressed" ResourceKey="ControlFillColorTertiaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundSelected" ResourceKey="AccentFillColorDefaultBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundSelectedPointerOver" ResourceKey="AccentFillColorSecondaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundSelectedPressed" ResourceKey="AccentFillColorTertiaryBrush" />
+                                            <StaticResource x:Key="ListViewItemForegroundSelected" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+                                            <StaticResource x:Key="ListViewItemForegroundSelectedPointerOver" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+                                            <StaticResource x:Key="ListViewItemForegroundSelectedPressed" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+                                        </ResourceDictionary>
+                                        <ResourceDictionary x:Key="Light">
+                                            <StaticResource x:Key="ListViewItemBackground" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundPointerOver" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundPressed" ResourceKey="ControlFillColorTertiaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundSelected" ResourceKey="AccentFillColorDefaultBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundSelectedPointerOver" ResourceKey="AccentFillColorSecondaryBrush" />
+                                            <StaticResource x:Key="ListViewItemBackgroundSelectedPressed" ResourceKey="AccentFillColorTertiaryBrush" />
+                                            <StaticResource x:Key="ListViewItemForegroundSelected" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+                                            <StaticResource x:Key="ListViewItemForegroundSelectedPointerOver" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+                                            <StaticResource x:Key="ListViewItemForegroundSelectedPressed" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+                                        </ResourceDictionary>
+                                        <ResourceDictionary x:Key="HighContrast">
+                                            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="{ThemeResource SystemColorHighlightColor}" />
+                                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{ThemeResource SystemColorHighlightColor}" />
+                                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="{ThemeResource SystemColorHighlightColor}" />
+                                            <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                                            <SolidColorBrush x:Key="ListViewItemForegroundSelectedPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                                            <SolidColorBrush x:Key="ListViewItemForegroundSelectedPressed" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                                        </ResourceDictionary>
+                                    </ResourceDictionary.ThemeDictionaries>
+                                </ResourceDictionary>
+                            </ListView.Resources>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock x:Name="SettingsSectionCaption" Text="{Binding}" TextAlignment="Center" TextWrapping="WrapWholeWords"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{Binding}" />
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="UseSystemFocusVisuals" Value="True" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,4,4" />
+                                    <Setter Property="Padding" Value="6,0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                                    <Setter Property="FontSize" Value="12" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsWrapGrid Orientation="Horizontal" ItemWidth="110" ItemHeight="36"
+                                                   MaximumRowsOrColumns="3" />
+                                </ItemsPanelTemplate>
+                            </ListView.ItemsPanel>
+                        </ListView>
+                        <ScrollViewer x:Name="SettingsScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="VideoCopyHint" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Style="{StaticResource ColumnTitle}"
+                                           Text="Video stream copy preserves source quality and bitrate. Choose a video encoder to adjust these or resize." />
+                                <StackPanel x:Name="SettingsHost" Spacing="12" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+        </ScrollViewer>
+        <Grid x:Name="CompactHeader" Grid.Row="1" Padding="8,3" ColumnSpacing="8" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer x:Name="CompactNavigationScroll" HorizontalScrollMode="Enabled"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="CompactNavigation" Orientation="Horizontal" HorizontalAlignment="Left"
+                        Spacing="6" Visibility="Collapsed">
+                <RadioButton x:Name="CompactBrowsersButton" Content="Media and presets" Tag="compact-browsers" GroupName="CompactWorkspace" Style="{StaticResource CompactPageButton}" Click="OnAction" />
+                <RadioButton x:Name="CompactQueueButton" Content="Queue" Tag="compact-queue" GroupName="CompactWorkspace" Style="{StaticResource CompactPageButton}" Click="OnAction" />
+                <RadioButton x:Name="CompactSettingsButton" Content="Export settings" Tag="compact-settings" GroupName="CompactWorkspace" Style="{StaticResource CompactPageButton}" Click="OnAction" />
+            </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Grid Grid.Row="3" Background="{ThemeResource WorkspaceHeaderBrush}" Padding="12,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <TextBlock x:Name="StatusLabel" Text="Ready" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis">
+                <ToolTipService.ToolTip>
+                    <TextBlock Text="{x:Bind StatusLabel.Text, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="420" />
+                </ToolTipService.ToolTip>
+            </TextBlock>
+        </Grid>
+        <ContentDialog x:Name="AboutDialog" DefaultButton="Close">
+            <ContentDialog.Title>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="ms-appx:///cine-encoder.png" Width="40" Height="40"
+                           VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="AboutHeading" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="AboutVersion" Style="{StaticResource WorkspaceSecondaryText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </ContentDialog.Title>
+            <StackPanel Spacing="12">
+                <TextBlock x:Name="AboutDescription" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                <StackPanel Spacing="2">
+                    <TextBlock x:Name="AboutCopyright" Style="{StaticResource WorkspaceSecondaryText}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AboutLicense" Style="{StaticResource WorkspaceSecondaryText}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <HyperlinkButton x:Name="AboutGitHub" Content="GitHub" Padding="0,4" />
+                    <HyperlinkButton x:Name="AboutSupport" Grid.Column="1" Padding="0,4" HorizontalAlignment="Left">
+                        <TextBlock x:Name="AboutSupportLabel" Foreground="{Binding Foreground, ElementName=AboutSupport}" TextWrapping="Wrap" />
+                    </HyperlinkButton>
+                </Grid>
+            </StackPanel>
+        </ContentDialog>
+    </Grid>
+</Window>

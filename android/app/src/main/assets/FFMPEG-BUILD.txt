@@ -1,0 +1,29 @@
+Cine Encoder Android 1.0.0
+
+FFmpeg 8.1.2, GPL-enabled distribution from JavaCPP Presets 1.5.14.
+Pinned Maven artifacts (native binaries only; no JavaCPP runtime):
+  org.bytedeco:ffmpeg:8.1.2-1.5.14:android-arm64-gpl
+  org.bytedeco:ffmpeg:8.1.2-1.5.14:android-x86_64-gpl
+
+FFmpeg source:
+  https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz
+Corresponding distribution recipes, patches, dependency versions and license:
+  https://github.com/bytedeco/javacpp-presets/tree/1.5.14/ffmpeg
+  https://github.com/bytedeco/javacpp-presets/blob/1.5.14/ffmpeg/cppbuild.sh
+  https://github.com/bytedeco/javacpp-presets/blob/1.5.14/ffmpeg/LICENSE.md
+
+GPL-enabled codec components include x264 and x265. Other linked components
+include libvpx, libaom, Opus, LAME, zimg, OpenSSL, FreeType and HarfBuzz; see the
+pinned upstream build recipe for the complete list, versions and source URLs.
+
+The FFmpeg programs are renamed for Android package installation:
+  ffmpeg  -> libcine_ffmpeg.so
+  ffprobe -> libcine_ffprobe.so
+Their native code is not modified. They execute from the installed read-only
+native library directory, with the matching libraries in that directory.
+The original FFmpeg copyright/configuration/license text is available through
+the programs' -version, -buildconf and -L switches.
+
+The combined application remains GPL-3.0-or-later; LICENSE.txt contains GPLv3.
+When distributing releases, provide the exact corresponding application and
+native dependency sources, build recipes and relevant third-party notices.

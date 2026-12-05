@@ -1,5 +1,6 @@
 # Ignored folders:
 /builddir
+/docs/_build/doctrees/
 
 # Ignored files:
 *.pro.user
@@ -7,3 +8,9 @@
 *.user.*
 *.stash
 Makefile
+
+# Visual Studio / NuGet local state:
+.vs/
+app/winui/obj/
+app/winui/packages/
+/app/winui/Generated Files/

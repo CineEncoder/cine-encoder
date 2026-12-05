@@ -1,20 +1,24 @@
+About Cine Encoder
+==================
 
-=====
-About
-=====
+Cine Encoder converts video and audio on Windows, Linux and macOS. Use the
+queue to process a batch of files with a built-in or custom preset. Available
+encoders depend on the FFmpeg libraries installed with the application.
+Hardware encoding also requires a compatible GPU and driver.
 
-Cine Encoder for Linux is an application that allows you to convert media files while preserving HDR metadata. NVENC hardware encoding for NVIDIA video cards is also supported for H265 and H264 modes. The following encoding modes are implemented:
+First export
+------------
 
-  - H265 NVENC (8, 10 bit)
-  - H265 (8, 10 bit)
-  - H264 NVENC (8 bit)
-  - H264 (8 bit)
-  - VP9 (10 bit)
-  - AV1 (10 bit)
-  - DNxHR HQX 4:2:2 (10 bit)
-  - ProRes HQ 4:2:2 (10 bit)
-  - ProRes 4444 4:4:4 (10 bit)
+#. Add files to the queue using the file picker or drag and drop.
+#. Choose a preset and review the container, video and audio options in
+   **Export Settings**.
+#. Select source tracks and, if needed, set In and Out points in **Source Range**.
+#. Choose the output folder and start the queue. Open **Log** for details if
+   a job fails.
 
-.. image:: ../images/View.png
+.. image:: ../images/workspace.png
+   :alt: Cine Encoder desktop workspace on macOS
+   :width: 100%
 
-.. image:: ../images/View_2.png
+The separate Android app has its own presets and workflow. See the
+`Android guide <https://github.com/CineEncoder/cine-encoder/blob/develop/android/README.md>`_.

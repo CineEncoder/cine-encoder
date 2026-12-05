@@ -1,0 +1,33 @@
+name: macOS AppKit
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: brew install ffmpeg@7 pkgconf
+      - name: Build AppKit application and tests
+        run: |
+          cmake -S . -B builddir/macos -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DFFMPEG_ROOT="$(brew --prefix ffmpeg@7)"
+          cmake --build builddir/macos --parallel 3
+      - name: Check the app bundle and deployment target
+        run: |
+          bundle=builddir/macos/CineEncoder.app/Contents
+          plutil -lint "$bundle/Info.plist"
+          test "$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")" = cine_encoder
+          test "$(plutil -extract CFBundleDisplayName raw "$bundle/Info.plist")" = "Cine Encoder"
+          test "$(plutil -extract LSMinimumSystemVersion raw "$bundle/Info.plist")" = "12.0"
+          xcrun vtool -show-build "$bundle/MacOS/cine_encoder" | grep -Eq 'minos[[:space:]]+12\.0([[:space:]]|$)'
+      - name: Run shared backend tests
+        run: ctest --test-dir builddir/macos --output-on-failure

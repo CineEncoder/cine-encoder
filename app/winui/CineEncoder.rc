@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <winver.h>
+#include "../about.h"
+
+// Explorer and installer shortcuts use the icon embedded in the executable.
+101 ICON "../resources/icons/cine-encoder.ico"
+
+1 VERSIONINFO
+FILEVERSION CINE_ENCODER_FILE_VERSION
+PRODUCTVERSION CINE_ENCODER_FILE_VERSION
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Cine Encoder"
+            VALUE "FileVersion", CINE_ENCODER_VERSION
+            VALUE "LegalCopyright", CINE_ENCODER_COPYRIGHT
+            VALUE "ProductName", "Cine Encoder"
+            VALUE "ProductVersion", CINE_ENCODER_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
