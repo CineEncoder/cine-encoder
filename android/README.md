@@ -116,11 +116,6 @@ Robolectric renders the studio, queue and format settings into
 `app/build/screenshots`. Host tests do **not** validate Android process/descriptor
 handling, MediaCodec exports or foreground service behavior on physical devices.
 
-Before release, test representative H.264/HEVC/HDR phone recordings on physical
-devices: export, background/locked-screen operation, cancellation while encoding
-and saving, low storage, denied notifications and process-death recovery. Check
-that outputs play with the expected duration, orientation and audio.
-
 ## Licensing
 
 The root `LICENSE` and third-party notices are included in the APK. The combined
@@ -131,26 +126,3 @@ artifacts and upstream source/build recipe links are recorded in
 exact corresponding application/dependency sources, build instructions and
 third-party notices with releases under the applicable licenses. The desktop
 project's license is unchanged.
-
-Run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/package-android-source.ps1`
-from the same checkout used to build the AAB. The resulting ZIP contains the
-application sources and build scripts. It does not include the source of the
-prebuilt native libraries. See [native source audit](native-source-audit.md)
-before distributing the release.
-
-## Signed release for Google Play
-
-Use your Google Play upload key. For a first release, create a dedicated
-keystore with JDK `keytool -genkeypair -keystore <path> -alias cine-upload -keyalg RSA -keysize 2048 -validity 10000`.
-Keep the keystore and its backup outside the repository.
-
-In the build process environment, set `CINE_ANDROID_KEYSTORE` to the keystore
-path, `CINE_ANDROID_KEY_ALIAS` to the key alias, and
-`CINE_ANDROID_STORE_PASSWORD` and `CINE_ANDROID_KEY_PASSWORD` to their respective
-passwords. For a PKCS12 keystore created by the command above, use the same
-password for both. Supply passwords through your local secret manager or CI
-secrets and clear them from the shell environment after the build.
-
-From the repository root, run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-android.ps1 -Release`.
-The signed bundle is staged at `builddir/installers/CineEncoder-Android-release.aab`.
-Use this key for uploads and configure Play App Signing in Play Console.
