@@ -1,0 +1,74 @@
+version: 1
+
+script:
+  - |
+    set -eu
+    . /etc/os-release
+    if [ "${ID:-}" != ubuntu ] || [ "${VERSION_ID:-}" != 24.04 ] || [ "$(uname -m)" != x86_64 ]; then
+      echo "Build this AppImage in an Ubuntu 24.04 x86_64 environment." >&2
+      exit 1
+    fi
+    repo_dir="$(cd "$SOURCE_DIR/../../.." && pwd)"
+    if [ -e "$TARGET_APPDIR/usr/bin/cine_encoder" ]; then
+      echo "Use a fresh output directory (AppDir already exists)." >&2
+      exit 1
+    fi
+    cmake -S "$repo_dir" -B "$PWD/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF -DFFMPEG_ROOT=
+    cmake --build "$PWD/build" --parallel
+    DESTDIR="$TARGET_APPDIR" cmake --install "$PWD/build"
+    install -Dm644 "$repo_dir/LICENSE" "$TARGET_APPDIR/usr/share/doc/cine-encoder/LICENSE"
+    mv "$TARGET_APPDIR/usr/share/applications/cine-encoder.desktop" \
+      "$TARGET_APPDIR/usr/share/applications/org.cineencoder.desktop.desktop"
+
+AppDir:
+  path: ./AppDir
+  after_runtime: |
+    set -eu
+    # Keep the loader and glibc from the same host. The generated AppRun
+    # can select the compatibility glibc even with an absolute PT_INTERP.
+    loader=/lib64/ld-linux-x86-64.so.2
+    test -x "$loader"
+    # Resolve bundled dependencies without exporting LD_LIBRARY_PATH to
+    # desktop applications started by GTK, such as the default web browser.
+    patchelf --set-interpreter "$loader" --force-rpath \
+      --set-rpath '$ORIGIN/../lib/x86_64-linux-gnu:$ORIGIN/../../lib/x86_64-linux-gnu:$ORIGIN/../lib/x86_64-linux-gnu/blas:$ORIGIN/../lib/x86_64-linux-gnu/lapack' \
+      "$TARGET_APPDIR/usr/bin/cine_encoder"
+    scanner="$TARGET_APPDIR/usr/lib/x86_64-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"
+    if [ -f "$scanner" ]; then
+      patchelf --set-interpreter "$loader" --force-rpath \
+        --set-rpath '$ORIGIN/../..:$ORIGIN/../../../../../lib/x86_64-linux-gnu' "$scanner"
+    fi
+    install -m 755 "$SOURCE_DIR/AppRun" "$TARGET_APPDIR/AppRun"
+
+  app_info:
+    id: org.cineencoder.desktop
+    name: Cine Encoder
+    icon: cine-encoder
+    version: '{{CINE_APPIMAGE_VERSION}}'
+    exec: usr/bin/cine_encoder
+    exec_args: "$@"
+
+  apt:
+    arch: amd64
+    sources:
+      - sourceline: 'deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe'
+      - sourceline: 'deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe'
+      - sourceline: 'deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe'
+    include:
+      - libgtk-3-0t64
+      - libgtk-3-bin
+      - libavcodec60
+      - libavformat60
+      - libavutil58
+      - libavfilter9
+      - libswscale7
+      - libswresample4
+      - gstreamer1.0-plugins-base
+      - gstreamer1.0-plugins-good
+      - gstreamer1.0-libav
+      - gstreamer1.0-pulseaudio
+
+AppImage:
+  arch: x86_64
+  file_name: 'CineEncoder-{{CINE_APPIMAGE_VERSION}}-x86_64.AppImage'

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+lib="$appdir/usr/lib/x86_64-linux-gnu"
+export CINE_ENCODER_APPIMAGE=1
+export CINE_ENCODER_HOST_DATA_DIRS="${XDG_DATA_DIRS-}"
+export XDG_DATA_DIRS="$appdir/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export GTK_EXE_PREFIX="$appdir/usr"
+export GTK_DATA_PREFIX="$appdir/usr"
+export GSETTINGS_SCHEMA_DIR="$appdir/usr/share/glib-2.0/schemas"
+export GST_PLUGIN_SYSTEM_PATH_1_0="$lib/gstreamer-1.0"
+export GST_PLUGIN_SCANNER_1_0="$lib/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"
+
+exec "$appdir/usr/bin/cine_encoder" "$@"

@@ -875,7 +875,7 @@ GtkWidget *Window::buildMenu()
                 gtk_notebook_set_current_page(GTK_NOTEBOOK(self.notebook), 0);
             }));
     command(menu("Help"), "About Cine Encoder",
-        G_CALLBACK(+[](GtkMenuItem *, gpointer p)
+        G_CALLBACK((+[](GtkMenuItem *, gpointer p)
             {
                 auto &self = *static_cast<Window *>(p);
                 auto *dialog = GTK_ABOUT_DIALOG(gtk_about_dialog_new());
@@ -901,6 +901,46 @@ GtkWidget *Window::buildMenu()
                     CINE_ENCODER_DONATE_URL, ui::tr("Support development"));
                 gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
                     donate, FALSE, FALSE, 8);
+                if (g_getenv("APPIMAGE") || g_getenv("CINE_ENCODER_APPIMAGE"))
+                {
+                    const auto openHostLink = +[](GtkWidget *, const gchar *uri, gpointer data) -> gboolean
+                    {
+                        auto &owner = *static_cast<Window *>(data);
+                        if (!uri || !g_str_has_prefix(uri, "https://"))
+                            return FALSE;
+                        auto **environment = g_get_environ();
+                        for (const auto *key : {"LD_LIBRARY_PATH", "LD_PRELOAD", "GTK_EXE_PREFIX",
+                                 "GTK_DATA_PREFIX", "GSETTINGS_SCHEMA_DIR", "GST_PLUGIN_SYSTEM_PATH_1_0",
+                                 "GST_PLUGIN_SCANNER_1_0"})
+                            environment = g_environ_unsetenv(environment, key);
+                        if (const auto *hostDataDirs = g_getenv("CINE_ENCODER_HOST_DATA_DIRS"))
+                        {
+                            environment = *hostDataDirs
+                                ? g_environ_setenv(environment, "XDG_DATA_DIRS", hostDataDirs, TRUE)
+                                : g_environ_unsetenv(environment, "XDG_DATA_DIRS");
+                        }
+                        gchar *argv[] = {const_cast<gchar *>("xdg-open"), const_cast<gchar *>(uri), nullptr};
+                        GError *failure = nullptr;
+                        const auto started = g_spawn_async(nullptr, argv, environment, G_SPAWN_SEARCH_PATH,
+                            nullptr, nullptr, nullptr, &failure);
+                        g_strfreev(environment);
+                        if (!started)
+                        {
+                            owner.error(ui::formatText("Could not open {}.", {uri}) + "\n" + failure->message);
+                            g_error_free(failure);
+                        }
+                        return TRUE;
+                    };
+                    g_signal_connect(dialog, "activate-link", G_CALLBACK(openHostLink), &self);
+                    g_signal_connect(donate, "activate-link",
+                        G_CALLBACK(+[](GtkLinkButton *button, gpointer) -> gboolean
+                        {
+                            auto *about = GTK_ABOUT_DIALOG(gtk_widget_get_toplevel(GTK_WIDGET(button)));
+                            gboolean handled = FALSE;
+                            g_signal_emit_by_name(about, "activate-link", gtk_link_button_get_uri(button), &handled);
+                            return handled;
+                        }), nullptr);
+                }
                 g_signal_connect(dialog, "response",
                     G_CALLBACK(+[](GtkDialog *about, gint, gpointer)
                     {
@@ -908,7 +948,7 @@ GtkWidget *Window::buildMenu()
                     }), nullptr);
                 gtk_widget_show_all(GTK_WIDGET(dialog));
                 gtk_window_present(GTK_WINDOW(dialog));
-            }));
+            })));
     return bar;
 }
 

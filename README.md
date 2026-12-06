@@ -156,6 +156,35 @@ Files can be passed on the command line or dropped onto the queue. GTK selects
 Wayland or X11 normally; no Qt platform flag is used. See
 [the frontend notes](docs/gui-frontends.md) for features, configuration and tests.
 
+**AppImage (x86_64).** Build on Ubuntu 24.04 with appimage-builder 1.1.0
+and the Ubuntu build dependencies. The recipe installs the sibling `AppRun`
+script into the image. The image bundles GTK, FFmpeg and GStreamer and uses
+the host's x86_64 glibc loader. Run it on a system with glibc 2.39 or newer
+and `xdg-open` for links in the About dialog.
+
+```sh
+sudo apt install cmake ninja-build pkg-config g++ ubuntu-keyring \
+  libgtk-3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+  libavcodec-dev libavformat-dev libavutil-dev libavfilter-dev \
+  libswscale-dev libswresample-dev binutils desktop-file-utils fakeroot \
+  libfuse2t64 patchelf squashfs-tools strace zsync
+root=$(pwd)
+out=$(mktemp -d /var/tmp/cine-appimage.XXXXXX)
+version=$(awk -F '"' '/^#define CINE_ENCODER_VERSION / {print $2}' "$root/app/about.h")
+image="CineEncoder-$version-x86_64.AppImage"
+mkdir -p "$root/builddir/installers"
+(cd "$out" && CINE_APPIMAGE_VERSION="$version" \
+  appimage-builder --recipe "$root/packaging/linux/appimage/appimage-builder.yml") &&
+mv -i -- "$out/$image" "$root/builddir/installers/"
+```
+
+Launch the image from the repository root. If FUSE is unavailable, append
+`--appimage-extract-and-run`.
+
+```sh
+"./builddir/installers/$image"
+```
+
 ### Build instructions for macOS (development)
 
 Use a Mac with Xcode command-line tools, CMake, pkg-config and FFmpeg 5.1 or
