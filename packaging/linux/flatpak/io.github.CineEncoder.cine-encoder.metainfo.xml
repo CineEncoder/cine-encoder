@@ -5,7 +5,7 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Cine Encoder</name>
   <summary>Convert video and audio with presets and batch processing</summary>
-  <developer id="io.github.CineEncoder">
+  <developer id="io.github.cineencoder">
     <name>Oleg Kozhukharenko</name>
   </developer>
   <description>
@@ -21,5 +21,13 @@
       <image>https://raw.githubusercontent.com/CineEncoder/cine-encoder/6e20727db74e83071c865825bf618f90b2562bc5/images/gtk-workspace.png</image>
     </screenshot>
   </screenshots>
+  <releases>
+    <release version="5.0.0" date="2026-12-05">
+      <url>https://github.com/CineEncoder/cine-encoder/releases/tag/5.0.0</url>
+      <description>
+        <p>This release introduces a redesigned GTK workspace on Linux and a shared encoding engine that uses FFmpeg libraries directly.</p>
+      </description>
+    </release>
+  </releases>
   <content_rating type="oars-1.1"/>
 </component>
