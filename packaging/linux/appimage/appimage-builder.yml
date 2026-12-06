@@ -19,7 +19,7 @@ script:
     DESTDIR="$TARGET_APPDIR" cmake --install "$PWD/build"
     install -Dm644 "$repo_dir/LICENSE" "$TARGET_APPDIR/usr/share/doc/cine-encoder/LICENSE"
     mv "$TARGET_APPDIR/usr/share/applications/cine-encoder.desktop" \
-      "$TARGET_APPDIR/usr/share/applications/org.cineencoder.desktop.desktop"
+      "$TARGET_APPDIR/usr/share/applications/io.github.CineEncoder.cine-encoder.desktop"
 
 AppDir:
   path: ./AppDir
@@ -42,7 +42,7 @@ AppDir:
     install -m 755 "$SOURCE_DIR/AppRun" "$TARGET_APPDIR/AppRun"
 
   app_info:
-    id: org.cineencoder.desktop
+    id: io.github.CineEncoder.cine-encoder
     name: Cine Encoder
     icon: cine-encoder
     version: '{{CINE_APPIMAGE_VERSION}}'

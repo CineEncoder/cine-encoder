@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.CineEncoder.cine-encoder</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Cine Encoder</name>
+  <summary>Convert video and audio with presets and batch processing</summary>
+  <developer id="io.github.CineEncoder">
+    <name>Oleg Kozhukharenko</name>
+  </developer>
+  <description>
+    <p>Cine Encoder converts video and audio files for sharing, editing, or archiving. Choose a built-in preset or save your own settings, then queue multiple files for export.</p>
+    <p>Preview a source, select the audio and subtitle tracks you want to keep, and set an In and Out range before encoding. Adjust quality, bitrate, resolution, cropping, and other export options as needed.</p>
+  </description>
+  <launchable type="desktop-id">io.github.CineEncoder.cine-encoder.desktop</launchable>
+  <url type="homepage">https://github.com/CineEncoder/cine-encoder</url>
+  <url type="bugtracker">https://github.com/CineEncoder/cine-encoder/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Media browser, encoding queue, preview, and export settings</caption>
+      <image>https://raw.githubusercontent.com/CineEncoder/cine-encoder/master/images/gtk-workspace.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+</component>

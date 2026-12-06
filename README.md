@@ -156,6 +156,11 @@ Files can be passed on the command line or dropped onto the queue. GTK selects
 Wayland or X11 normally; no Qt platform flag is used. See
 [the frontend notes](docs/gui-frontends.md) for features, configuration and tests.
 
+### AppImage and Flatpak
+
+Both recipes build the GTK app from the local checkout, including any local
+source edits. Run the commands below from the repository root.
+
 **AppImage (x86_64).** Build on Ubuntu 24.04 with appimage-builder 1.1.0
 and the Ubuntu build dependencies. The recipe installs the sibling `AppRun`
 script into the image. The image bundles GTK, FFmpeg and GStreamer and uses
@@ -184,6 +189,30 @@ Launch the image from the repository root. If FUSE is unavailable, append
 ```sh
 "./builddir/installers/$image"
 ```
+
+**Flatpak.** Install Flatpak and flatpak-builder, and configure the Flathub
+remote for your user account. Keep the build tree and export repository on a
+filesystem that supports Unix permissions. The checkout and finished bundle
+can stay on a separate drive.
+
+```sh
+work=$(mktemp -d /var/tmp/cine-encoder-flatpak.XXXXXX)
+mkdir -p builddir/flatpak
+flatpak-builder --user --disable-rofiles-fuse --install-deps-from=flathub \
+  --default-branch=stable --state-dir="$work/state" \
+  --repo="$work/repo" "$work/app" \
+  packaging/linux/flatpak/io.github.CineEncoder.cine-encoder.yml &&
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+  "$work/repo" builddir/flatpak/CineEncoder.flatpak io.github.CineEncoder.cine-encoder stable
+```
+
+After the bundle is created, install it with
+`flatpak install --user ./builddir/flatpak/CineEncoder.flatpak`.
+
+The Flatpak uses the Freedesktop 25.08 runtime for GTK, GStreamer and FFmpeg.
+Available codecs and hardware encoders depend on the runtime extensions and GPU
+driver. Host file access lets the media browser read sources and write exports
+beside them. The bundle does not include the runtime.
 
 ### Build instructions for macOS (development)
 

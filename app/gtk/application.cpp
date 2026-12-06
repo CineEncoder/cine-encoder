@@ -19,7 +19,7 @@ void cine::gtk::selectInterfaceLanguage()
 GtkApplication *cine::gtk::createApplication(std::unique_ptr<Window> &window)
 {
     GtkApplication *app =
-        gtk_application_new("org.cineencoder.CineEncoder", G_APPLICATION_HANDLES_OPEN);
+        gtk_application_new("io.github.CineEncoder.cine-encoder", G_APPLICATION_HANDLES_OPEN);
     g_signal_connect(app, "activate",
         G_CALLBACK(+[](GtkApplication *app, gpointer data)
             {
